@@ -1,10 +1,18 @@
 import { useState } from 'react'
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { BatteryFull, Signal, Wifi } from 'lucide-react'
+import {
+  BatteryFull,
+  Settings,
+  Signal,
+  Wifi,
+} from 'lucide-react'
+import { PwaUpdate } from '@/app/pwa-update'
+import { SyncStatus } from '@/app/sync-status'
+import { BottomNav } from '@/components/bottom-nav'
+import { Toaster } from '@/components/sonner'
+import { useSyncTriggers } from '@/hooks/use-sync-triggers'
 import { OverlayContainerContext } from '@/lib/overlay-container'
 import { cn } from '@/lib/utils'
-import { Toaster } from '@/components/sonner'
-import { BottomNav } from '@/components/bottom-nav'
 
 const SCREENS = [
   {
@@ -51,6 +59,19 @@ export const AppShell = () => {
   const pathname = useRouterState({
     select: (state) => normalize(state.location.pathname),
   })
+  const isOnboarding = pathname.endsWith('/onboarding')
+
+  useSyncTriggers(!isOnboarding)
+
+  if (isOnboarding) {
+    return (
+      <div className="min-h-svh bg-background">
+        <Outlet />
+        <Toaster position="top-center" offset={24} />
+        <PwaUpdate />
+      </div>
+    )
+  }
 
   return (
     <div className="app-canvas flex h-svh items-center justify-center gap-[clamp(32px,6vw,88px)] p-10 max-lg:flex-col max-lg:gap-0 max-lg:p-0">
@@ -64,14 +85,14 @@ export const AppShell = () => {
               GYM
             </span>
             <span className="text-[9px] font-medium tracking-[0.18em] text-subtle uppercase">
-              дизайн-система
+              дневник тренировок
             </span>
           </div>
         </div>
 
         <p className="mb-6.5 text-[12.5px] leading-relaxed text-muted-foreground">
-          Прототип приложения для тренажёрного зала: тренировки, подходы и
-          статистика. Тёмная тема, лаймовый акцент, мобильный интерфейс.
+          Офлайн-дневник для тренажёрного зала: тренировки, подходы и
+          статистика. Данные хранятся в браузере и в Google Таблице.
         </p>
 
         <p className="mb-2.5 text-[9.5px] font-semibold tracking-[0.18em] text-subtle uppercase">
@@ -108,6 +129,16 @@ export const AppShell = () => {
               </Link>
             )
           })}
+          <Link
+            to="/settings"
+            className={cn(
+              'flex items-center gap-3 rounded-[14px] border border-transparent px-3 py-2.75 text-muted-foreground transition-colors hover:border-border hover:bg-white/3 hover:text-foreground',
+              pathname === '/settings' && 'border-border bg-card text-foreground',
+            )}
+          >
+            <Settings size={15} className="shrink-0" />
+            <span className="text-[13.5px] font-semibold">Настройки</span>
+          </Link>
         </nav>
 
         <dl className="mt-6.5 flex flex-col gap-2 border-t border-border pt-4.5">
@@ -129,37 +160,19 @@ export const AppShell = () => {
           </div>
         </dl>
 
-        <div className="mt-5 flex items-center justify-between gap-2 border-t border-border pt-3.5 text-[9.5px]">
+        <div className="mt-3 border-t border-border pt-3">
+          <SyncStatus />
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3.5 text-[9.5px]">
           <span className="font-semibold tracking-[0.08em] text-subtle">
-            GYM · v0.2
+            GYM · v0.3
           </span>
           <span className="rounded-full bg-primary/12 px-1.75 py-0.75 text-[9px] font-semibold text-primary">
-            демо-данные
+            PWA
           </span>
         </div>
       </aside>
-
-      <nav
-        aria-label="Экраны прототипа"
-        className="no-scrollbar flex w-full shrink-0 gap-1.5 overflow-x-auto border-b border-border bg-[#0f1114] px-3 py-2.5 lg:hidden"
-      >
-        {SCREENS.map((screen) => {
-          const active = pathname === screen.to
-          return (
-            <Link
-              key={screen.to}
-              to={screen.to}
-              className={cn(
-                'flex h-8 shrink-0 items-center rounded-full border border-border px-3 text-[11px] font-semibold text-muted-foreground',
-                active &&
-                  'border-primary bg-primary text-primary-foreground',
-              )}
-            >
-              {screen.title}
-            </Link>
-          )
-        })}
-      </nav>
 
       <div className="flex min-h-0 flex-col items-center gap-4 max-lg:w-full max-lg:flex-1 max-lg:gap-0">
         <div className="relative flex w-full flex-col overflow-hidden bg-background max-lg:flex-1 lg:phone-frame lg:h-[min(844px,calc(100svh-96px))] lg:w-[390px] lg:rounded-[44px]">
@@ -174,6 +187,17 @@ export const AppShell = () => {
             </span>
           </div>
 
+          <div className="flex items-center justify-between gap-2 px-3 pt-2 lg:hidden">
+            <SyncStatus />
+            <Link
+              to="/settings"
+              className="grid size-7 shrink-0 place-items-center rounded-full border border-border text-muted-foreground"
+              aria-label="Настройки"
+            >
+              <Settings size={14} />
+            </Link>
+          </div>
+
           <div
             ref={setOverlayElement}
             className="relative flex min-h-0 flex-1 flex-col [transform:translateZ(0)]"
@@ -184,6 +208,7 @@ export const AppShell = () => {
               </div>
               {pathname !== '/design' ? <BottomNav /> : null}
               <Toaster position="top-center" offset={56} />
+              <PwaUpdate />
             </OverlayContainerContext.Provider>
           </div>
 
@@ -191,9 +216,9 @@ export const AppShell = () => {
         </div>
 
         <p className="text-[10.5px] tracking-[0.02em] text-subtle max-lg:hidden">
-          Прототип интерактивный — жми кнопки, чипы и подходы
+          Данные сохраняются локально и синхронизируются с Google Таблицей
         </p>
       </div>
     </div>
   )
-};
+}

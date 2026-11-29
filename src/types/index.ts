@@ -1,49 +1,36 @@
-export type MuscleGroup =
-  | 'Грудь'
-  | 'Спина'
-  | 'Ноги'
-  | 'Плечи'
-  | 'Руки'
-  | 'Пресс'
+import type { MuscleGroup, Trend } from '@/lib/db/schema'
 
-export type Trend = 'up' | 'down' | 'flat'
+export type {
+  Exercise,
+  ExerciseRecord,
+  EntityMeta,
+  EntityRecord,
+  MuscleGroup,
+  OutboxItem,
+  Period,
+  SyncEntity,
+  Trend,
+  WorkoutExerciseRecord,
+  WorkoutRecord,
+  WorkoutSetRecord,
+  WorkoutStatus,
+} from '@/lib/db/schema'
 
-export type Exercise = {
-  id: string
-  name: string
-  muscle: MuscleGroup
-  equipment: string
-  defaultWeight: number
-  defaultReps: number
-  isRecord?: boolean
-  delta?: number
-  recent?: boolean
+export type ChartPoint = {
+  label: string
+  value: number
 }
 
-export type WorkoutSet = {
-  id: string
-  weight: number
-  reps: number
-  done: boolean
-  previous?: string
-}
-
-export type WorkoutExercise = {
-  id: string
-  exerciseId: string
-  name: string
-  muscle: MuscleGroup
-  equipment: string
-  sets: WorkoutSet[]
-}
-
-export type WorkoutSession = {
-  id: string
-  title: string
+export type ExerciseHistoryEntry = {
   date: string
-  duration: string
-  volume: number
-  exercises: WorkoutExercise[]
+  value: string
+  tone: 'accent' | 'neutral'
+}
+
+export type MuscleSlice = {
+  label: string
+  value: number
+  color: string
 }
 
 export type PeriodStat = {
@@ -55,15 +42,31 @@ export type PeriodStat = {
   trend: Trend
 }
 
-export type ChartPoint = {
-  label: string
-  value: number
+/** Представление подхода для UI. */
+export type WorkoutSet = {
+  id: string
+  weight: number
+  reps: number
+  done: boolean
+  previous?: string
 }
 
-export type MuscleSlice = {
-  label: string
-  value: number
-  color: string
+/** Представление упражнения в тренировке для UI. */
+export type WorkoutExercise = {
+  id: string
+  exerciseId: string
+  name: string
+  muscle: MuscleGroup
+  equipment: string
+  sets: WorkoutSet[]
 }
 
-export type Period = 'week' | 'month' | 'year'
+/** Демо-модель для витрины дизайн-системы. */
+export type WorkoutSession = {
+  id: string
+  title: string
+  date: string
+  duration: string
+  volume: number
+  exercises: WorkoutExercise[]
+}

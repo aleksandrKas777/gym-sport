@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Check, CheckCheck, Ellipsis, Plus, Timer, Weight } from 'lucide-react'
-import { toast } from 'sonner'
+import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  ACTIVE_WORKOUT,
-  EXERCISES,
-  MUSCLE_GROUPS,
-  toWorkoutExercise,
-} from '@/lib/mock'
-import { formatNumber } from '@/lib/format'
-import type {
-  Exercise,
-  MuscleGroup,
-  WorkoutExercise,
-  WorkoutSet,
-} from '@/types'
+  Check,
+  CheckCheck,
+  Dumbbell,
+  Ellipsis,
+  LoaderCircle,
+  Plus,
+  Timer,
+  Weight,
+} from 'lucide-react'
+import { toast } from 'sonner'
 import {
   BottomSheet,
   Button,
@@ -27,12 +24,37 @@ import {
   PageHeader,
   SearchField,
 } from '@/components'
+import {
+  addExerciseToWorkout,
+  addSet,
+  finishWorkout,
+  getActiveWorkout,
+  getWorkoutExercises,
+  listExercises,
+  startWorkout,
+  updateSet,
+} from '@/lib/db/repositories'
+import { MUSCLE_GROUPS } from '@/lib/db/schema'
+import {
+  formatClock,
+  formatLongDate,
+  formatNumber,
+} from '@/lib/format'
+import { runSync } from '@/lib/sync/engine'
+import type {
+  Exercise,
+  MuscleGroup,
+  WorkoutExercise,
+  WorkoutSet,
+} from '@/types'
 
 type RestState = {
   exerciseId: string
   left: number
   total: number
 }
+
+const EMPTY_EXERCISES: WorkoutExercise[] = []
 
 const StatPill = ({
   icon,
@@ -58,18 +80,42 @@ const StatPill = ({
       </span>
     </div>
   )
-};
+}
+
+const dateLabel = (iso: string): string => {
+  const formatted = formatLongDate(iso)
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1)
+}
+
+const LoadingState = () => (
+  <Card className="mx-4 mt-2 flex-row items-center justify-center gap-2 py-8">
+    <LoaderCircle size={18} className="animate-spin text-primary" />
+    <span className="text-[12px] text-subtle">Загружаем тренировку…</span>
+  </Card>
+)
 
 export const WorkoutPage = () => {
-  const [exercises, setExercises] = useState<WorkoutExercise[]>(
-    ACTIVE_WORKOUT.exercises,
-  )
+  const data = useLiveQuery(async () => {
+    const workout = await getActiveWorkout()
+    if (!workout) return { workout: null, exercises: [] as WorkoutExercise[] }
+    return {
+      workout,
+      exercises: await getWorkoutExercises(workout.id),
+    }
+  }, [])
+  const exercisesList = useLiveQuery(() => listExercises(), [], [])
   const [rest, setRest] = useState<RestState | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<MuscleGroup | 'Все'>('Все')
+  const [now, setNow] = useState(() => Date.now())
 
   const restId = rest?.exerciseId
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [])
 
   useEffect(() => {
     if (!restId) return
@@ -82,9 +128,11 @@ export const WorkoutPage = () => {
     return () => window.clearInterval(interval)
   }, [restId])
 
+  const exercises = data?.exercises ?? EMPTY_EXERCISES
+  const workout = data?.workout ?? null
+
   const doneSets = exercises.reduce(
-    (sum, exercise) =>
-      sum + exercise.sets.filter((set) => set.done).length,
+    (sum, exercise) => sum + exercise.sets.filter((set) => set.done).length,
     0,
   )
   const totalSets = exercises.reduce(
@@ -100,9 +148,13 @@ export const WorkoutPage = () => {
     0,
   )
 
+  const elapsed = workout
+    ? Math.max(0, Math.round((now - new Date(workout.startedAt).getTime()) / 1000))
+    : 0
+
   const filteredExercises = useMemo(() => {
     const search = query.trim().toLowerCase()
-    return EXERCISES.filter((exercise) => {
+    return exercisesList.filter((exercise) => {
       const matchesMuscle = muscle === 'Все' || exercise.muscle === muscle
       const matchesQuery =
         !search ||
@@ -110,7 +162,7 @@ export const WorkoutPage = () => {
         exercise.equipment.toLowerCase().includes(search)
       return matchesMuscle && matchesQuery
     })
-  }, [query, muscle])
+  }, [exercisesList, query, muscle])
 
   const addedIds = useMemo(
     () => new Set(exercises.map((exercise) => exercise.exerciseId)),
@@ -118,24 +170,14 @@ export const WorkoutPage = () => {
   )
 
   const toggleSet = (exerciseId: string, setId: string) => {
-    const target = exercises
-      .find((exercise) => exercise.id === exerciseId)
-      ?.sets.find((set) => set.id === setId)
+    const exercise = exercises.find((item) => item.id === exerciseId)
+    const set = exercise?.sets.find((item) => item.id === setId)
+    if (!set) return
 
-    setExercises((current) =>
-      current.map((exercise) =>
-        exercise.id === exerciseId
-          ? {
-              ...exercise,
-              sets: exercise.sets.map((set) =>
-                set.id === setId ? { ...set, done: !set.done } : set,
-              ),
-            }
-          : exercise,
-      ),
-    )
+    const nextDone = !set.done
+    void updateSet(setId, { done: nextDone })
 
-    if (target && !target.done) {
+    if (nextDone) {
       setRest({ exerciseId, left: 90, total: 90 })
     } else if (rest?.exerciseId === exerciseId) {
       setRest(null)
@@ -143,44 +185,14 @@ export const WorkoutPage = () => {
   }
 
   const changeSet = (
-    exerciseId: string,
     setId: string,
     patch: Partial<Pick<WorkoutSet, 'weight' | 'reps'>>,
   ) => {
-    setExercises((current) =>
-      current.map((exercise) =>
-        exercise.id === exerciseId
-          ? {
-              ...exercise,
-              sets: exercise.sets.map((set) =>
-                set.id === setId ? { ...set, ...patch } : set,
-              ),
-            }
-          : exercise,
-      ),
-    )
+    void updateSet(setId, patch)
   }
 
-  const addSet = (exerciseId: string) => {
-    setExercises((current) =>
-      current.map((exercise) => {
-        if (exercise.id !== exerciseId) return exercise
-        const last = exercise.sets[exercise.sets.length - 1]
-        const nextIndex = exercise.sets.length + 1
-        return {
-          ...exercise,
-          sets: [
-            ...exercise.sets,
-            {
-              id: `${exercise.id}-set-${nextIndex}-${Date.now()}`,
-              weight: last?.weight ?? 0,
-              reps: last?.reps ?? 10,
-              done: false,
-            },
-          ],
-        }
-      }),
-    )
+  const handleAddSet = (exerciseId: string) => {
+    void addSet(exerciseId)
   }
 
   const addRest = (exerciseId: string) => {
@@ -192,8 +204,8 @@ export const WorkoutPage = () => {
   }
 
   const addExercise = (exercise: Exercise) => {
-    if (addedIds.has(exercise.id)) return
-    setExercises((current) => [...current, toWorkoutExercise(exercise)])
+    if (!workout || addedIds.has(exercise.id)) return
+    void addExerciseToWorkout(workout.id, exercise)
     setSheetOpen(false)
     setQuery('')
     setMuscle('Все')
@@ -208,11 +220,26 @@ export const WorkoutPage = () => {
     setMuscle('Все')
   }
 
+  const handleStart = () => {
+    void startWorkout()
+  }
+
+  const handleFinish = async () => {
+    if (!workout) return
+    const result = await finishWorkout(workout.id)
+    if (!result) return
+    toast.success('Тренировка сохранена', {
+      description: `${formatNumber(result.volumeKg)} кг · ${doneSets} подходов`,
+    })
+    setRest(null)
+    void runSync()
+  }
+
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
       <PageHeader
-        eyebrow={ACTIVE_WORKOUT.date}
-        title={ACTIVE_WORKOUT.title}
+        eyebrow={workout ? dateLabel(workout.startedAt) : 'Сегодня'}
+        title={workout?.title ?? 'Тренировка'}
         action={
           <IconButton
             label="Настройки тренировки"
@@ -223,77 +250,103 @@ export const WorkoutPage = () => {
           </IconButton>
         }
       >
-        <div className="grid grid-cols-3 gap-1.75">
-          <StatPill
-            icon={<Timer size={14} />}
-            value={ACTIVE_WORKOUT.duration}
-            label="время"
-          />
-          <StatPill
-            icon={<Weight size={14} />}
-            value={`${formatNumber(volume)} кг`}
-            label="тоннаж"
-          />
-          <StatPill
-            icon={<CheckCheck size={14} />}
-            value={`${doneSets} / ${totalSets}`}
-            label="подходы"
-          />
-        </div>
+        {workout ? (
+          <div className="grid grid-cols-3 gap-1.75">
+            <StatPill
+              icon={<Timer size={14} />}
+              value={formatClock(elapsed)}
+              label="время"
+            />
+            <StatPill
+              icon={<Weight size={14} />}
+              value={`${formatNumber(volume)} кг`}
+              label="тоннаж"
+            />
+            <StatPill
+              icon={<CheckCheck size={14} />}
+              value={`${doneSets} / ${totalSets}`}
+              label="подходы"
+            />
+          </div>
+        ) : null}
       </PageHeader>
 
       <div className="scroll-y min-h-0 flex-1">
-        <div className="flex flex-col gap-2.5 px-4 pt-0.5 pb-6">
-          <div className="flex items-baseline justify-between gap-2 px-0.5 pb-0.5">
-            <span className="eyebrow">Упражнения</span>
-            <span className="text-[10.5px] text-subtle">
-              {exercises.length} в тренировке
-            </span>
-          </div>
-
-          {exercises.map((exercise, index) => (
-            <ExerciseCard
-              key={exercise.id}
-              exercise={exercise}
-              index={index + 1}
-              rest={rest?.exerciseId === exercise.id ? rest : null}
-              onToggleSet={(setId) => toggleSet(exercise.id, setId)}
-              onChangeSet={(setId, patch) =>
-                changeSet(exercise.id, setId, patch)
+        {data === undefined ? (
+          <LoadingState />
+        ) : !workout ? (
+          <div className="px-4 pt-2">
+            <EmptyState
+              icon={<Dumbbell size={20} />}
+              title="Нет активной тренировки"
+              description="Начни новую тренировку — подходы и упражнения сохранятся автоматически."
+              action={
+                <Button onClick={handleStart}>
+                  <Plus size={15} />
+                  Начать тренировку
+                </Button>
               }
-              onAddSet={() => addSet(exercise.id)}
-              onAddRest={() => addRest(exercise.id)}
             />
-          ))}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2.5 px-4 pt-0.5 pb-6">
+            <div className="flex items-baseline justify-between gap-2 px-0.5 pb-0.5">
+              <span className="eyebrow">Упражнения</span>
+              <span className="text-[10.5px] text-subtle">
+                {exercises.length} в тренировке
+              </span>
+            </div>
 
-          <Button
-            variant="secondary"
-            size="lg"
-            className="w-full"
-            onClick={() => setSheetOpen(true)}
-          >
-            <Plus size={17} strokeWidth={2.5} />
-            Добавить упражнение
-          </Button>
+            {exercises.map((exercise, index) => (
+              <ExerciseCard
+                key={exercise.id}
+                exercise={exercise}
+                index={index + 1}
+                rest={
+                  rest?.exerciseId === exercise.id ? rest : null
+                }
+                onToggleSet={(setId) => toggleSet(exercise.id, setId)}
+                onChangeSet={(setId, patch) =>
+                  changeSet(setId, patch)
+                }
+                onAddSet={() => handleAddSet(exercise.id)}
+                onAddRest={() => addRest(exercise.id)}
+              />
+            ))}
 
-          <div className="mt-1 flex flex-col gap-1.75">
+            {exercises.length === 0 ? (
+              <Card className="py-6">
+                <p className="text-center text-[12px] text-subtle">
+                  Добавь первое упражнение, чтобы начать записывать подходы.
+                </p>
+              </Card>
+            ) : null}
+
             <Button
+              variant="secondary"
               size="lg"
               className="w-full"
-              onClick={() =>
-                toast.success('Тренировка сохранена', {
-                  description: `${formatNumber(volume)} кг · ${doneSets} подходов`,
-                })
-              }
+              onClick={() => setSheetOpen(true)}
             >
-              <Check size={18} strokeWidth={3} />
-              Завершить тренировку
+              <Plus size={17} strokeWidth={2.5} />
+              Добавить упражнение
             </Button>
-            <p className="text-center text-[10.5px] text-subtle">
-              Результат сохранится в историю и статистику
-            </p>
+
+            <div className="mt-1 flex flex-col gap-1.75">
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={() => void handleFinish()}
+              >
+                <Check size={18} strokeWidth={3} />
+                Завершить тренировку
+              </Button>
+              <p className="text-center text-[10.5px] text-subtle">
+                Результат сохранится в историю и статистику
+              </p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <BottomSheet
@@ -344,4 +397,4 @@ export const WorkoutPage = () => {
       </BottomSheet>
     </div>
   )
-};
+}

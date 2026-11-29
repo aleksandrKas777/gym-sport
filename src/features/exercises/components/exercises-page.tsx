@@ -1,12 +1,7 @@
 import { useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { Dumbbell, Plus, Trophy } from 'lucide-react'
-import {
-  EXERCISE_HISTORY,
-  EXERCISES,
-  MUSCLE_GROUPS,
-} from '@/lib/mock'
-import { formatWeight } from '@/lib/format'
-import type { Exercise, MuscleGroup } from '@/types'
+import { toast } from 'sonner'
 import {
   Badge,
   BottomSheet,
@@ -16,24 +11,69 @@ import {
   EmptyState,
   ExerciseRow,
   IconButton,
+  Input,
+  Label,
+  NumberStepper,
   PageHeader,
   SearchField,
   SectionHead,
 } from '@/components'
+import {
+  addExerciseToWorkout,
+  createExercise,
+  getActiveWorkout,
+  getExerciseHistory,
+  listExercises,
+  listRecentExerciseIds,
+} from '@/lib/db/repositories'
+import { MUSCLE_GROUPS } from '@/lib/db/schema'
+import { formatWeight } from '@/lib/format'
+import type { Exercise, MuscleGroup } from '@/types'
+import {
+  exerciseFormSchema,
+  type ExerciseForm,
+} from '../schemas/exercise-form'
+
+const DEFAULT_FORM: ExerciseForm = {
+  name: '',
+  muscle: 'Грудь',
+  equipment: 'Штанга',
+  defaultWeight: 20,
+  defaultReps: 10,
+}
 
 export const ExercisesPage = () => {
+  const exercises = useLiveQuery(() => listExercises(), [], [])
+  const recentIds = useLiveQuery(() => listRecentExerciseIds(6), [], [])
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<MuscleGroup | 'Все'>('Все')
-  const [selected, setSelected] = useState<Exercise | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [form, setForm] = useState<ExerciseForm>(DEFAULT_FORM)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const selected = exercises.find((exercise) => exercise.id === selectedId)
+  const history = useLiveQuery(
+    () =>
+      selectedId
+        ? getExerciseHistory(selectedId)
+        : Promise.resolve([]),
+    [selectedId],
+    [],
+  )
 
   const recent = useMemo(
-    () => EXERCISES.filter((exercise) => exercise.recent),
-    [],
+    () =>
+      recentIds
+        .map((id) => exercises.find((exercise) => exercise.id === id))
+        .filter((exercise): exercise is Exercise => Boolean(exercise)),
+    [recentIds, exercises],
   )
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase()
-    return EXERCISES.filter((exercise) => {
+    return exercises.filter((exercise) => {
       const matchesMuscle = muscle === 'Все' || exercise.muscle === muscle
       const matchesQuery =
         !search ||
@@ -41,9 +81,57 @@ export const ExercisesPage = () => {
         exercise.equipment.toLowerCase().includes(search)
       return matchesMuscle && matchesQuery
     })
-  }, [query, muscle])
+  }, [exercises, query, muscle])
 
   const showRecent = muscle === 'Все' && !query.trim()
+
+  const updateForm = <K extends keyof ExerciseForm>(
+    field: K,
+    value: ExerciseForm[K],
+  ) => {
+    setForm((current) => ({ ...current, [field]: value }))
+    setFormError(null)
+  }
+
+  const openCreate = () => {
+    setForm(DEFAULT_FORM)
+    setFormError(null)
+    setCreateOpen(true)
+  }
+
+  const handleCreate = async () => {
+    const parsed = exerciseFormSchema.safeParse(form)
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message ?? 'Проверь поля')
+      return
+    }
+
+    setSaving(true)
+    try {
+      await createExercise(parsed.data)
+      setCreateOpen(false)
+      toast.success('Упражнение добавлено', {
+        description: parsed.data.name,
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleAddToWorkout = async (exercise: Exercise) => {
+    const workout = await getActiveWorkout()
+    if (!workout) {
+      toast.info('Сначала начни тренировку', {
+        description: 'Открой вкладку «Тренировка» и нажми «Начать».',
+      })
+      return
+    }
+    await addExerciseToWorkout(workout.id, exercise)
+    setSelectedId(null)
+    toast.success('Упражнение добавлено в тренировку', {
+      description: exercise.name,
+    })
+  }
 
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
@@ -55,6 +143,7 @@ export const ExercisesPage = () => {
             label="Создать упражнение"
             variant="secondary"
             size="icon"
+            onClick={openCreate}
           >
             <Plus size={19} />
           </IconButton>
@@ -79,7 +168,7 @@ export const ExercisesPage = () => {
 
       <div className="scroll-y min-h-0 flex-1">
         <div className="flex flex-col gap-4 px-4 pt-1.5 pb-6">
-          {showRecent ? (
+          {showRecent && recent.length > 0 ? (
             <section className="flex flex-col gap-2">
               <SectionHead
                 title="Недавние"
@@ -91,7 +180,7 @@ export const ExercisesPage = () => {
                     <ExerciseRow
                       key={exercise.id}
                       exercise={exercise}
-                      onClick={() => setSelected(exercise)}
+                      onClick={() => setSelectedId(exercise.id)}
                     />
                   ))}
                 </div>
@@ -102,7 +191,7 @@ export const ExercisesPage = () => {
           <section className="flex flex-col gap-2">
             <SectionHead
               title={muscle === 'Все' ? 'Все упражнения' : muscle}
-              subtitle={`${filtered.length} из ${EXERCISES.length}`}
+              subtitle={`${filtered.length} из ${exercises.length}`}
             />
             {filtered.length > 0 ? (
               <Card className="gap-0 overflow-hidden p-0">
@@ -111,7 +200,7 @@ export const ExercisesPage = () => {
                     <ExerciseRow
                       key={exercise.id}
                       exercise={exercise}
-                      onClick={() => setSelected(exercise)}
+                      onClick={() => setSelectedId(exercise.id)}
                     />
                   ))}
                 </div>
@@ -126,6 +215,7 @@ export const ExercisesPage = () => {
                     size="sm"
                     variant="secondary"
                     className="gap-1.5"
+                    onClick={openCreate}
                   >
                     <Plus size={14} />
                     Создать упражнение
@@ -140,7 +230,7 @@ export const ExercisesPage = () => {
       <BottomSheet
         open={Boolean(selected)}
         onOpenChange={(open) => {
-          if (!open) setSelected(null)
+          if (!open) setSelectedId(null)
         }}
         title="Упражнение"
       >
@@ -195,30 +285,34 @@ export const ExercisesPage = () => {
                 />
               </div>
               <div className="divide-y divide-border">
-                {EXERCISE_HISTORY.map((entry) => (
-                  <div
-                    key={entry.date}
-                    className="flex items-center gap-2.5 px-3.5 py-2.5"
-                  >
-                    <span className="tabular w-12 shrink-0 text-[11px] text-subtle">
-                      {entry.date}
-                    </span>
-                    <span className="tabular flex-1 text-[12.5px] font-semibold">
-                      {entry.value}
-                    </span>
-                    {entry.tone === 'accent' ? (
-                      <Badge variant="accent">Лучший</Badge>
-                    ) : null}
-                  </div>
-                ))}
+                {history.length > 0 ? (
+                  history.map((entry) => (
+                    <div
+                      key={`${entry.date}-${entry.value}`}
+                      className="flex items-center gap-2.5 px-3.5 py-2.5"
+                    >
+                      <span className="tabular w-12 shrink-0 text-[11px] text-subtle">
+                        {entry.date}
+                      </span>
+                      <span className="tabular flex-1 text-[12.5px] font-semibold">
+                        {entry.value}
+                      </span>
+                      {entry.tone === 'accent' ? (
+                        <Badge variant="accent">Лучший</Badge>
+                      ) : null}
+                    </div>
+                  ))
+                ) : (
+                  <p className="px-3.5 py-3 text-[11.5px] text-subtle">
+                    Пока нет выполненных подходов с этим упражнением.
+                  </p>
+                )}
               </div>
             </Card>
 
             <Button
               className="w-full"
-              onClick={() => {
-                setSelected(null)
-              }}
+              onClick={() => void handleAddToWorkout(selected)}
             >
               <Plus size={16} />
               Добавить в тренировку
@@ -226,6 +320,97 @@ export const ExercisesPage = () => {
           </>
         ) : null}
       </BottomSheet>
+
+      <BottomSheet
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title="Новое упражнение"
+        description="Появится в библиотеке и в выборе упражнений"
+      >
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exercise-name">Название</Label>
+          <Input
+            id="exercise-name"
+            value={form.name}
+            onChange={(event) => updateForm('name', event.target.value)}
+            placeholder="Например, жим гантелей"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exercise-equipment">Инвентарь</Label>
+          <Input
+            id="exercise-equipment"
+            value={form.equipment}
+            onChange={(event) =>
+              updateForm('equipment', event.target.value)
+            }
+            placeholder="Штанга, гантели, блок…"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+            Группа мышц
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {MUSCLE_GROUPS.map((group) => (
+              <Chip
+                key={group}
+                selected={form.muscle === group}
+                onClick={() => updateForm('muscle', group)}
+              >
+                {group}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+              Вес, кг
+            </span>
+            <NumberStepper
+              value={form.defaultWeight}
+              onChange={(value) => updateForm('defaultWeight', value)}
+              step={2.5}
+              max={500}
+              format={formatWeight}
+              unit="кг"
+              label="вес"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+              Повторы
+            </span>
+            <NumberStepper
+              value={form.defaultReps}
+              onChange={(value) => updateForm('defaultReps', value)}
+              min={1}
+              max={200}
+              unit="раз"
+              label="повторы"
+            />
+          </div>
+        </div>
+
+        {formError ? (
+          <p className="rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2 text-[11.5px] text-danger">
+            {formError}
+          </p>
+        ) : null}
+
+        <Button
+          className="w-full"
+          onClick={() => void handleCreate()}
+          disabled={saving}
+        >
+          <Plus size={16} />
+          Создать упражнение
+        </Button>
+      </BottomSheet>
     </div>
   )
-};
+}

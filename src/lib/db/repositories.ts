@@ -1,0 +1,605 @@
+import { formatShortDate, formatWeight } from '@/lib/format'
+import type {
+  Exercise,
+  ExerciseHistoryEntry,
+  ExerciseRecord,
+  EntityRecord,
+  OutboxItem,
+  SyncEntity,
+  WorkoutExercise,
+  WorkoutExerciseRecord,
+  WorkoutRecord,
+  WorkoutSet,
+  WorkoutSetRecord,
+} from '@/types'
+import { db } from './db'
+
+const now = () => new Date().toISOString()
+
+const baseMeta = () => ({
+  createdAt: now(),
+  updatedAt: now(),
+  deletedAt: null,
+  rev: 0,
+})
+
+const queueChange = async (
+  entity: SyncEntity,
+  entityId: string,
+): Promise<void> => {
+  await db.outbox.put({
+    key: `${entity}:${entityId}`,
+    entity,
+    entityId,
+    createdAt: now(),
+    attempts: 0,
+  })
+}
+
+const toSetView = (set: WorkoutSetRecord): WorkoutSet => ({
+  id: set.id,
+  weight: set.weight,
+  reps: set.reps,
+  done: set.done,
+  previous: set.previous ?? undefined,
+})
+
+const toExerciseView = (
+  record: WorkoutExerciseRecord,
+  sets: WorkoutSetRecord[],
+): WorkoutExercise => ({
+  id: record.id,
+  exerciseId: record.exerciseId,
+  name: record.name,
+  muscle: record.muscle,
+  equipment: record.equipment,
+  sets: sets
+    .filter((set) => set.deletedAt === null)
+    .sort((left, right) => left.position - right.position)
+    .map(toSetView),
+})
+
+export const listExercises = async (): Promise<Exercise[]> => {
+  const records = await db.exercises
+    .filter((record) => record.deletedAt === null)
+    .toArray()
+  return records.sort((left, right) => left.name.localeCompare(right.name, 'ru'))
+}
+
+export const createExercise = async (
+  input: Omit<Exercise, 'id'> & { id?: string },
+): Promise<ExerciseRecord> => {
+  const timestamp = now()
+  const record: ExerciseRecord = {
+    ...input,
+    id: input.id ?? crypto.randomUUID(),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    deletedAt: null,
+    rev: 0,
+  }
+
+  await db.transaction('rw', db.exercises, db.outbox, async () => {
+    await db.exercises.put(record)
+    await queueChange('exercises', record.id)
+  })
+
+  return record
+}
+
+export const getActiveWorkout = async (): Promise<WorkoutRecord | null> => {
+  const workout = await db.workouts
+    .filter(
+      (record) => record.status === 'active' && record.deletedAt === null,
+    )
+    .first()
+  return workout ?? null
+}
+
+export const startWorkout = async (
+  title = 'Тренировка',
+): Promise<WorkoutRecord> => {
+  const existing = await getActiveWorkout()
+  if (existing) return existing
+
+  const timestamp = now()
+  const record: WorkoutRecord = {
+    id: crypto.randomUUID(),
+    title,
+    status: 'active',
+    startedAt: timestamp,
+    finishedAt: null,
+    durationSec: 0,
+    volumeKg: 0,
+    ...baseMeta(),
+  }
+
+  await db.transaction('rw', db.workouts, db.outbox, async () => {
+    await db.workouts.put(record)
+    await queueChange('workouts', record.id)
+  })
+
+  return record
+}
+
+export const getWorkoutExercises = async (
+  workoutId: string,
+): Promise<WorkoutExercise[]> => {
+  const records = await db.workoutExercises
+    .where('workoutId')
+    .equals(workoutId)
+    .filter((record) => record.deletedAt === null)
+    .toArray()
+
+  if (records.length === 0) return []
+
+  const sets = await db.sets
+    .where('workoutExerciseId')
+    .anyOf(records.map((record) => record.id))
+    .toArray()
+
+  return records
+    .sort((left, right) => left.position - right.position)
+    .map((record) =>
+      toExerciseView(
+        record,
+        sets.filter((set) => set.workoutExerciseId === record.id),
+      ),
+    )
+}
+
+export const listRecentExerciseIds = async (
+  limit = 6,
+): Promise<string[]> => {
+  const workouts = await db.workouts
+    .filter(
+      (record) =>
+        record.status === 'completed' && record.deletedAt === null,
+    )
+    .toArray()
+  workouts.sort((left, right) =>
+    right.startedAt.localeCompare(left.startedAt),
+  )
+
+  const recent: string[] = []
+  for (const workout of workouts) {
+    const exercises = await db.workoutExercises
+      .where('workoutId')
+      .equals(workout.id)
+      .toArray()
+    for (const exercise of exercises) {
+      if (
+        exercise.deletedAt === null &&
+        !recent.includes(exercise.exerciseId)
+      ) {
+        recent.push(exercise.exerciseId)
+      }
+    }
+    if (recent.length >= limit) break
+  }
+
+  return recent.slice(0, limit)
+}
+
+export const addExerciseToWorkout = async (
+  workoutId: string,
+  exercise: Exercise,
+): Promise<WorkoutExerciseRecord> => {
+  const existing = await db.workoutExercises
+    .where('workoutId')
+    .equals(workoutId)
+    .filter(
+      (record) =>
+        record.exerciseId === exercise.id && record.deletedAt === null,
+    )
+    .first()
+  if (existing) return existing
+
+  const all = await db.workoutExercises
+    .where('workoutId')
+    .equals(workoutId)
+    .toArray()
+  const position = all.length
+  const timestamp = now()
+
+  const record: WorkoutExerciseRecord = {
+    id: crypto.randomUUID(),
+    workoutId,
+    exerciseId: exercise.id,
+    name: exercise.name,
+    muscle: exercise.muscle,
+    equipment: exercise.equipment,
+    position,
+    ...baseMeta(),
+  }
+
+  const sets: WorkoutSetRecord[] = [0, 1, 2].map((index) => ({
+    id: crypto.randomUUID(),
+    workoutExerciseId: record.id,
+    position: index,
+    weight: exercise.defaultWeight,
+    reps: exercise.defaultReps,
+    done: false,
+    previous: null,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    deletedAt: null,
+    rev: 0,
+  }))
+
+  await db.transaction(
+    'rw',
+    db.workoutExercises,
+    db.sets,
+    db.outbox,
+    async () => {
+      await db.workoutExercises.put(record)
+      await db.sets.bulkPut(sets)
+      await queueChange('workoutExercises', record.id)
+      await Promise.all(
+        sets.map((set) => queueChange('sets', set.id)),
+      )
+    },
+  )
+
+  return record
+}
+
+export const addSet = async (
+  workoutExerciseId: string,
+): Promise<WorkoutSetRecord | null> => {
+  const exercise = await db.workoutExercises.get(workoutExerciseId)
+  if (!exercise || exercise.deletedAt !== null) return null
+
+  const existing = await db.sets
+    .where('workoutExerciseId')
+    .equals(workoutExerciseId)
+    .toArray()
+  const previous = existing
+    .filter((set) => set.deletedAt === null)
+    .sort((left, right) => left.position - right.position)
+    .at(-1)
+
+  const timestamp = now()
+  const record: WorkoutSetRecord = {
+    id: crypto.randomUUID(),
+    workoutExerciseId,
+    position: existing.length,
+    weight: previous?.weight ?? 0,
+    reps: previous?.reps ?? 10,
+    done: false,
+    previous: null,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    deletedAt: null,
+    rev: 0,
+  }
+
+  await db.transaction('rw', db.sets, db.outbox, async () => {
+    await db.sets.put(record)
+    await queueChange('sets', record.id)
+  })
+
+  return record
+}
+
+export const updateSet = async (
+  setId: string,
+  patch: Partial<Pick<WorkoutSetRecord, 'weight' | 'reps' | 'done'>>,
+): Promise<void> => {
+  const record = await db.sets.get(setId)
+  if (!record || record.deletedAt !== null) return
+
+  await db.transaction('rw', db.sets, db.outbox, async () => {
+    await db.sets.put({ ...record, ...patch, updatedAt: now() })
+    await queueChange('sets', setId)
+  })
+}
+
+export const removeSet = async (setId: string): Promise<void> => {
+  const record = await db.sets.get(setId)
+  if (!record) return
+
+  await db.transaction('rw', db.sets, db.outbox, async () => {
+    await db.sets.put({
+      ...record,
+      deletedAt: now(),
+      updatedAt: now(),
+    })
+    await queueChange('sets', setId)
+  })
+}
+
+export const getWorkoutVolume = async (
+  workoutId: string,
+): Promise<{ volumeKg: number; doneSets: number; totalSets: number }> => {
+  const exercises = await db.workoutExercises
+    .where('workoutId')
+    .equals(workoutId)
+    .toArray()
+  const ids = exercises
+    .filter((exercise) => exercise.deletedAt === null)
+    .map((exercise) => exercise.id)
+  const sets =
+    ids.length > 0
+      ? await db.sets.where('workoutExerciseId').anyOf(ids).toArray()
+      : []
+  const activeSets = sets.filter((set) => set.deletedAt === null)
+
+  return {
+    volumeKg: activeSets
+      .filter((set) => set.done)
+      .reduce((sum, set) => sum + set.weight * set.reps, 0),
+    doneSets: activeSets.filter((set) => set.done).length,
+    totalSets: activeSets.length,
+  }
+}
+
+export const finishWorkout = async (
+  workoutId: string,
+): Promise<WorkoutRecord | null> => {
+  const record = await db.workouts.get(workoutId)
+  if (!record) return null
+
+  const { volumeKg } = await getWorkoutVolume(workoutId)
+  const finishedAt = now()
+  const durationSec = Math.max(
+    0,
+    Math.round(
+      (new Date(finishedAt).getTime() -
+        new Date(record.startedAt).getTime()) /
+        1000,
+    ),
+  )
+
+  const next: WorkoutRecord = {
+    ...record,
+    status: 'completed',
+    finishedAt,
+    durationSec,
+    volumeKg,
+    updatedAt: finishedAt,
+  }
+
+  await db.transaction('rw', db.workouts, db.outbox, async () => {
+    await db.workouts.put(next)
+    await queueChange('workouts', workoutId)
+  })
+
+  return next
+}
+
+export const getExerciseHistory = async (
+  exerciseId: string,
+  limit = 3,
+): Promise<ExerciseHistoryEntry[]> => {
+  const workoutExercises = await db.workoutExercises
+    .where('exerciseId')
+    .equals(exerciseId)
+    .toArray()
+  const active = workoutExercises.filter(
+    (record) => record.deletedAt === null,
+  )
+  if (active.length === 0) return []
+
+  const workouts = await db.workouts
+    .where('id')
+    .anyOf(active.map((record) => record.workoutId))
+    .toArray()
+  const workoutMap = new Map(workouts.map((workout) => [workout.id, workout]))
+
+  const entries: Array<ExerciseHistoryEntry & { weight: number }> = []
+  for (const record of active) {
+    const workout = workoutMap.get(record.workoutId)
+    if (!workout || workout.status !== 'completed') continue
+
+    const sets = await db.sets
+      .where('workoutExerciseId')
+      .equals(record.id)
+      .toArray()
+    const best = sets
+      .filter((set) => set.deletedAt === null && set.done)
+      .sort((left, right) => right.weight - left.weight)[0]
+    if (!best) continue
+
+    entries.push({
+      date: formatShortDate(workout.startedAt),
+      value: `${formatWeight(best.weight)} кг × ${best.reps}`,
+      tone: 'neutral',
+      weight: best.weight,
+    })
+  }
+
+  entries.sort((left, right) => right.weight - left.weight)
+  const bestWeight = entries[0]?.weight ?? 0
+  return entries.slice(0, limit).map((entry) => ({
+    date: entry.date,
+    value: entry.value,
+    tone: entry.weight === bestWeight ? 'accent' : 'neutral',
+  }))
+}
+
+export const getMeta = async <T>(key: string): Promise<T | undefined> => {
+  const entry = await db.meta.get(key)
+  return entry?.value as T | undefined
+}
+
+export const setMeta = async (key: string, value: unknown): Promise<void> => {
+  await db.meta.put({ key, value })
+}
+
+export const deleteMeta = async (key: string): Promise<void> => {
+  await db.meta.delete(key)
+}
+
+export const isOnboardingCompleted = async (): Promise<boolean> => {
+  return (await getMeta<boolean>('onboarding.completed')) === true
+}
+
+export const readEntityRecord = async (
+  entity: SyncEntity,
+  id: string,
+): Promise<EntityRecord | undefined> => {
+  switch (entity) {
+    case 'exercises':
+      return db.exercises.get(id)
+    case 'workouts':
+      return db.workouts.get(id)
+    case 'workoutExercises':
+      return db.workoutExercises.get(id)
+    case 'sets':
+      return db.sets.get(id)
+  }
+}
+
+export const listOutbox = async (): Promise<OutboxItem[]> => {
+  return db.outbox.orderBy('createdAt').toArray()
+}
+
+export const markEntitySynced = async (
+  entity: SyncEntity,
+  id: string,
+  rev: number,
+  expectedUpdatedAt: string,
+): Promise<void> => {
+  const key = `${entity}:${id}`
+
+  switch (entity) {
+    case 'exercises': {
+      const record = await db.exercises.get(id)
+      if (!record || record.updatedAt !== expectedUpdatedAt) return
+      await db.transaction('rw', db.exercises, db.outbox, async () => {
+        await db.exercises.put({ ...record, rev })
+        await db.outbox.delete(key)
+      })
+      return
+    }
+    case 'workouts': {
+      const record = await db.workouts.get(id)
+      if (!record || record.updatedAt !== expectedUpdatedAt) return
+      await db.transaction('rw', db.workouts, db.outbox, async () => {
+        await db.workouts.put({ ...record, rev })
+        await db.outbox.delete(key)
+      })
+      return
+    }
+    case 'workoutExercises': {
+      const record = await db.workoutExercises.get(id)
+      if (!record || record.updatedAt !== expectedUpdatedAt) return
+      await db.transaction(
+        'rw',
+        db.workoutExercises,
+        db.outbox,
+        async () => {
+          await db.workoutExercises.put({ ...record, rev })
+          await db.outbox.delete(key)
+        },
+      )
+      return
+    }
+    case 'sets': {
+      const record = await db.sets.get(id)
+      if (!record || record.updatedAt !== expectedUpdatedAt) return
+      await db.transaction('rw', db.sets, db.outbox, async () => {
+        await db.sets.put({ ...record, rev })
+        await db.outbox.delete(key)
+      })
+    }
+  }
+}
+
+export const clearOutbox = async (entity: SyncEntity, id: string) => {
+  await db.outbox.delete(`${entity}:${id}`)
+}
+
+export const hasPendingChange = async (
+  entity: SyncEntity,
+  id: string,
+): Promise<boolean> => {
+  return Boolean(await db.outbox.get(`${entity}:${id}`))
+}
+
+export const countPendingChanges = async (): Promise<number> => {
+  return db.outbox.count()
+}
+
+export const queueAllLocalRecords = async (): Promise<void> => {
+  await db.transaction(
+    'rw',
+    db.exercises,
+    db.workouts,
+    db.workoutExercises,
+    db.sets,
+    db.outbox,
+    async () => {
+      const [exercises, workouts, workoutExercises, sets] =
+        await Promise.all([
+          db.exercises.toArray(),
+          db.workouts.toArray(),
+          db.workoutExercises.toArray(),
+          db.sets.toArray(),
+        ])
+
+      const items: OutboxItem[] = [
+        ...exercises
+          .filter((record) => record.deletedAt === null)
+          .map((record) => ({
+            key: `exercises:${record.id}`,
+            entity: 'exercises' as const,
+            entityId: record.id,
+            createdAt: now(),
+            attempts: 0,
+          })),
+        ...workouts
+          .filter((record) => record.deletedAt === null)
+          .map((record) => ({
+            key: `workouts:${record.id}`,
+            entity: 'workouts' as const,
+            entityId: record.id,
+            createdAt: now(),
+            attempts: 0,
+          })),
+        ...workoutExercises
+          .filter((record) => record.deletedAt === null)
+          .map((record) => ({
+            key: `workoutExercises:${record.id}`,
+            entity: 'workoutExercises' as const,
+            entityId: record.id,
+            createdAt: now(),
+            attempts: 0,
+          })),
+        ...sets
+          .filter((record) => record.deletedAt === null)
+          .map((record) => ({
+            key: `sets:${record.id}`,
+            entity: 'sets' as const,
+            entityId: record.id,
+            createdAt: now(),
+            attempts: 0,
+          })),
+      ]
+
+      if (items.length > 0) await db.outbox.bulkPut(items)
+    },
+  )
+}
+
+export const clearLocalData = async (): Promise<void> => {
+  await db.transaction(
+    'rw',
+    db.exercises,
+    db.workouts,
+    db.workoutExercises,
+    db.sets,
+    db.outbox,
+    async () => {
+      await Promise.all([
+        db.exercises.clear(),
+        db.workouts.clear(),
+        db.workoutExercises.clear(),
+        db.sets.clear(),
+        db.outbox.clear(),
+      ])
+    },
+  )
+}

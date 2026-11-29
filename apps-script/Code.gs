@@ -1,0 +1,174 @@
+/**
+ * GYM — Apps Script Web App.
+ *
+ * Скрипт привязывается к Google Таблице. Все данные пишутся в неё,
+ * а клиент общается с таблицей через этот API.
+ */
+
+var APP_ID = 'gym-sport';
+var SCHEMA_VERSION = 1;
+var TOKEN_PROPERTY = 'SYNC_TOKEN';
+
+var TABLES = {
+  _meta: ['key', 'value'],
+  Exercises: [
+    'id',
+    'name',
+    'muscle',
+    'equipment',
+    'defaultWeight',
+    'defaultReps',
+    'isRecord',
+    'delta',
+    'recent',
+    'createdAt',
+    'updatedAt',
+    'deletedAt',
+    'rev',
+  ],
+  Workouts: [
+    'id',
+    'title',
+    'status',
+    'startedAt',
+    'finishedAt',
+    'durationSec',
+    'volumeKg',
+    'createdAt',
+    'updatedAt',
+    'deletedAt',
+    'rev',
+  ],
+  WorkoutExercises: [
+    'id',
+    'workoutId',
+    'exerciseId',
+    'name',
+    'muscle',
+    'equipment',
+    'position',
+    'createdAt',
+    'updatedAt',
+    'deletedAt',
+    'rev',
+  ],
+  Sets: [
+    'id',
+    'workoutExerciseId',
+    'position',
+    'weight',
+    'reps',
+    'done',
+    'previous',
+    'createdAt',
+    'updatedAt',
+    'deletedAt',
+    'rev',
+  ],
+};
+
+var CHANGE_KEYS = {
+  Exercises: 'exercises',
+  Workouts: 'workouts',
+  WorkoutExercises: 'workoutExercises',
+  Sets: 'sets',
+};
+
+function setup() {
+  var props = PropertiesService.getScriptProperties();
+  var token = props.getProperty(TOKEN_PROPERTY);
+  if (!token) {
+    token = generateToken_();
+    props.setProperty(TOKEN_PROPERTY, token);
+  }
+
+  initSheets_();
+
+  var url = '';
+  try {
+    url = ScriptApp.getService().getUrl() || '';
+  } catch (error) {
+    url = '';
+  }
+
+  Logger.log('Web App URL: ' + (url || 'сначала задеплой как Web App'));
+  Logger.log('SYNC_TOKEN: ' + token);
+  return { url: url, token: token };
+}
+
+function generateToken_() {
+  return (
+    Utilities.getUuid().replace(/-/g, '') +
+    Utilities.getUuid().replace(/-/g, '')
+  );
+}
+
+function doGet() {
+  return json_({
+    ok: true,
+    data: { appId: APP_ID, status: 'ok' },
+  });
+}
+
+function doPost(e) {
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+
+    if (!tokenValid_(body.token)) {
+      return json_({ ok: false, error: 'Неверный токен' });
+    }
+
+    if (body.action === 'bootstrap') {
+      return json_({ ok: true, data: bootstrap_() });
+    }
+
+    if (body.action === 'init') {
+      return withLock_(function () {
+        return json_({ ok: true, data: init_() });
+      });
+    }
+
+    if (body.action === 'push') {
+      return withLock_(function () {
+        return json_({ ok: true, data: push_(body.changes) });
+      });
+    }
+
+    if (body.action === 'pull') {
+      return json_({
+        ok: true,
+        data: pull_(Number(body.sinceRev) || 0),
+      });
+    }
+
+    return json_({ ok: false, error: 'Неизвестное действие' });
+  } catch (error) {
+    return json_({
+      ok: false,
+      error: String((error && error.message) || error),
+    });
+  }
+}
+
+function json_(payload) {
+  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
+    ContentService.MimeType.JSON,
+  );
+}
+
+function tokenValid_(token) {
+  var expected = PropertiesService.getScriptProperties().getProperty(
+    TOKEN_PROPERTY,
+  );
+  return Boolean(expected) && token === expected;
+}
+
+function withLock_(callback) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    return callback();
+  } finally {
+    lock.releaseLock();
+  }
+}

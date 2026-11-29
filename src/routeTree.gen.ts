@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DesignIndexRouteImport } from './routes/design/index'
 import { Route as ExercisesIndexRouteImport } from './routes/exercises/index'
+import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
+import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as StatsIndexRouteImport } from './routes/stats/index'
 import { Route as WorkoutIndexRouteImport } from './routes/workout/index'
 
@@ -30,6 +32,16 @@ const ExercisesIndexRoute = ExercisesIndexRouteImport.update({
   path: '/exercises/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
+  id: '/onboarding/',
+  path: '/onboarding/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsIndexRoute = SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StatsIndexRoute = StatsIndexRouteImport.update({
   id: '/stats/',
   path: '/stats/',
@@ -45,6 +57,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/design/': typeof DesignIndexRoute
   '/exercises/': typeof ExercisesIndexRoute
+  '/onboarding/': typeof OnboardingIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/stats/': typeof StatsIndexRoute
   '/workout/': typeof WorkoutIndexRoute
 }
@@ -52,6 +66,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/design': typeof DesignIndexRoute
   '/exercises': typeof ExercisesIndexRoute
+  '/onboarding': typeof OnboardingIndexRoute
+  '/settings': typeof SettingsIndexRoute
   '/stats': typeof StatsIndexRoute
   '/workout': typeof WorkoutIndexRoute
 }
@@ -60,21 +76,47 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/design/': typeof DesignIndexRoute
   '/exercises/': typeof ExercisesIndexRoute
+  '/onboarding/': typeof OnboardingIndexRoute
+  '/settings/': typeof SettingsIndexRoute
   '/stats/': typeof StatsIndexRoute
   '/workout/': typeof WorkoutIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/design/' | '/exercises/' | '/stats/' | '/workout/'
+  fullPaths:
+    | '/'
+    | '/design/'
+    | '/exercises/'
+    | '/onboarding/'
+    | '/settings/'
+    | '/stats/'
+    | '/workout/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/design' | '/exercises' | '/stats' | '/workout'
-  id: '__root__' | '/' | '/design/' | '/exercises/' | '/stats/' | '/workout/'
+  to:
+    | '/'
+    | '/design'
+    | '/exercises'
+    | '/onboarding'
+    | '/settings'
+    | '/stats'
+    | '/workout'
+  id:
+    | '__root__'
+    | '/'
+    | '/design/'
+    | '/exercises/'
+    | '/onboarding/'
+    | '/settings/'
+    | '/stats/'
+    | '/workout/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DesignIndexRoute: typeof DesignIndexRoute
   ExercisesIndexRoute: typeof ExercisesIndexRoute
+  OnboardingIndexRoute: typeof OnboardingIndexRoute
+  SettingsIndexRoute: typeof SettingsIndexRoute
   StatsIndexRoute: typeof StatsIndexRoute
   WorkoutIndexRoute: typeof WorkoutIndexRoute
 }
@@ -102,6 +144,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExercisesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/onboarding/': {
+      id: '/onboarding/'
+      path: '/onboarding'
+      fullPath: '/onboarding/'
+      preLoaderRoute: typeof OnboardingIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/': {
+      id: '/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stats/': {
       id: '/stats/'
       path: '/stats'
@@ -123,6 +179,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DesignIndexRoute: DesignIndexRoute,
   ExercisesIndexRoute: ExercisesIndexRoute,
+  OnboardingIndexRoute: OnboardingIndexRoute,
+  SettingsIndexRoute: SettingsIndexRoute,
   StatsIndexRoute: StatsIndexRoute,
   WorkoutIndexRoute: WorkoutIndexRoute,
 }
