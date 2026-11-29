@@ -8,6 +8,7 @@ import {
 import { db } from '@/lib/db/db'
 import type {
   ExerciseRecord,
+  MuscleGroupRecord,
   SyncEntity,
   WorkoutExerciseRecord,
   WorkoutRecord,
@@ -39,6 +40,7 @@ type OutboxSnapshot = {
 }
 
 const emptyChanges = (): Changes => ({
+  muscleGroups: [],
   exercises: [],
   workouts: [],
   workoutExercises: [],
@@ -64,6 +66,9 @@ const collectChanges = async (): Promise<{
     }
 
     switch (item.entity) {
+      case 'muscleGroups':
+        changes.muscleGroups.push(record as MuscleGroupRecord)
+        break
       case 'exercises':
         changes.exercises.push(record as ExerciseRecord)
         break
@@ -89,7 +94,8 @@ const collectChanges = async (): Promise<{
 }
 
 const hasChanges = (changes: Changes): boolean =>
-  changes.exercises.length +
+  changes.muscleGroups.length +
+    changes.exercises.length +
     changes.workouts.length +
     changes.workoutExercises.length +
     changes.sets.length >
@@ -98,6 +104,9 @@ const hasChanges = (changes: Changes): boolean =>
 const applyChanges = async (changes: Changes): Promise<number> => {
   const pending = new Set(
     (await db.outbox.toArray()).map((item) => item.key),
+  )
+  const muscleGroups = changes.muscleGroups.filter(
+    (record) => !pending.has(`muscleGroups:${record.id}`),
   )
   const exercises = changes.exercises.filter(
     (record) => !pending.has(`exercises:${record.id}`),
@@ -114,11 +123,15 @@ const applyChanges = async (changes: Changes): Promise<number> => {
 
   await db.transaction(
     'rw',
+    db.muscleGroups,
     db.exercises,
     db.workouts,
     db.workoutExercises,
     db.sets,
     async () => {
+      if (muscleGroups.length > 0) {
+        await db.muscleGroups.bulkPut(muscleGroups)
+      }
       if (exercises.length > 0) await db.exercises.bulkPut(exercises)
       if (workouts.length > 0) await db.workouts.bulkPut(workouts)
       if (workoutExercises.length > 0) {
@@ -129,6 +142,7 @@ const applyChanges = async (changes: Changes): Promise<number> => {
   )
 
   return (
+    muscleGroups.length +
     exercises.length +
     workouts.length +
     workoutExercises.length +

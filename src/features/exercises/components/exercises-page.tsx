@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Dumbbell, Plus, Trophy } from 'lucide-react'
+import {
+  Check,
+  Dumbbell,
+  Pencil,
+  Plus,
+  Tags,
+  Trash2,
+  Trophy,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Badge,
@@ -21,37 +29,71 @@ import {
 import {
   addExerciseToWorkout,
   createExercise,
+  createMuscleGroup,
+  deleteMuscleGroup,
   getActiveWorkout,
   getExerciseHistory,
+  getLastExercisePerformance,
   listExercises,
+  listLastPerformances,
+  listMuscleGroups,
   listRecentExerciseIds,
+  renameMuscleGroup,
 } from '@/lib/db/repositories'
-import { MUSCLE_GROUPS } from '@/lib/db/schema'
+import { UNGROUPED_GROUP_ID } from '@/lib/db/schema'
 import { formatWeight } from '@/lib/format'
-import type { Exercise, MuscleGroup } from '@/types'
+import type {
+  Exercise,
+  ExercisePerformanceHint,
+  MuscleGroupRecord,
+} from '@/types'
 import {
   exerciseFormSchema,
   type ExerciseForm,
 } from '../schemas/exercise-form'
 
+const EMPTY_PERFORMANCES: Record<string, ExercisePerformanceHint> = {}
+
 const DEFAULT_FORM: ExerciseForm = {
   name: '',
-  muscle: 'Грудь',
+  muscleGroupId: '',
   equipment: 'Штанга',
   defaultWeight: 20,
   defaultReps: 10,
 }
 
+const groupLabel = (count: number): string => {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return `${count} упражнение`
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${count} упражнения`
+  }
+  return `${count} упражнений`
+}
+
 export const ExercisesPage = () => {
   const exercises = useLiveQuery(() => listExercises(), [], [])
+  const groups = useLiveQuery(() => listMuscleGroups(), [], [])
   const recentIds = useLiveQuery(() => listRecentExerciseIds(6), [], [])
+  const lastPerformances = useLiveQuery(
+    () => listLastPerformances(exercises.map((exercise) => exercise.id)),
+    [exercises],
+    EMPTY_PERFORMANCES,
+  )
+
   const [query, setQuery] = useState('')
-  const [muscle, setMuscle] = useState<MuscleGroup | 'Все'>('Все')
+  const [groupFilter, setGroupFilter] = useState<string | 'all'>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState<ExerciseForm>(DEFAULT_FORM)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+
+  const [groupsOpen, setGroupsOpen] = useState(false)
+  const [groupName, setGroupName] = useState('')
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null)
+  const [groupError, setGroupError] = useState<string | null>(null)
 
   const selected = exercises.find((exercise) => exercise.id === selectedId)
   const history = useLiveQuery(
@@ -61,6 +103,14 @@ export const ExercisesPage = () => {
         : Promise.resolve([]),
     [selectedId],
     [],
+  )
+  const lastPerformance = useLiveQuery(
+    () =>
+      selectedId
+        ? getLastExercisePerformance(selectedId)
+        : Promise.resolve(null),
+    [selectedId],
+    null,
   )
 
   const recent = useMemo(
@@ -74,16 +124,26 @@ export const ExercisesPage = () => {
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase()
     return exercises.filter((exercise) => {
-      const matchesMuscle = muscle === 'Все' || exercise.muscle === muscle
+      const matchesGroup =
+        groupFilter === 'all' ||
+        exercise.muscleGroupId === groupFilter
       const matchesQuery =
         !search ||
         exercise.name.toLowerCase().includes(search) ||
-        exercise.equipment.toLowerCase().includes(search)
-      return matchesMuscle && matchesQuery
+        exercise.equipment.toLowerCase().includes(search) ||
+        exercise.muscle.toLowerCase().includes(search)
+      return matchesGroup && matchesQuery
     })
-  }, [exercises, query, muscle])
+  }, [exercises, query, groupFilter])
 
-  const showRecent = muscle === 'Все' && !query.trim()
+  const showRecent = groupFilter === 'all' && !query.trim()
+
+  const phraseForGroup = (group: MuscleGroupRecord): string =>
+    groupLabel(
+      exercises.filter(
+        (exercise) => exercise.muscleGroupId === group.id,
+      ).length,
+    )
 
   const updateForm = <K extends keyof ExerciseForm>(
     field: K,
@@ -94,7 +154,10 @@ export const ExercisesPage = () => {
   }
 
   const openCreate = () => {
-    setForm(DEFAULT_FORM)
+    setForm({
+      ...DEFAULT_FORM,
+      muscleGroupId: groups[0]?.id ?? '',
+    })
     setFormError(null)
     setCreateOpen(true)
   }
@@ -106,9 +169,24 @@ export const ExercisesPage = () => {
       return
     }
 
+    const group = groups.find(
+      (item) => item.id === parsed.data.muscleGroupId,
+    )
+    if (!group) {
+      setFormError('Выбери существующую группу мышц')
+      return
+    }
+
     setSaving(true)
     try {
-      await createExercise(parsed.data)
+      await createExercise({
+        name: parsed.data.name,
+        muscle: group.name,
+        muscleGroupId: group.id,
+        equipment: parsed.data.equipment,
+        defaultWeight: parsed.data.defaultWeight,
+        defaultReps: parsed.data.defaultReps,
+      })
       setCreateOpen(false)
       toast.success('Упражнение добавлено', {
         description: parsed.data.name,
@@ -133,36 +211,117 @@ export const ExercisesPage = () => {
     })
   }
 
+  const resetGroupForm = () => {
+    setGroupName('')
+    setEditingGroupId(null)
+    setGroupError(null)
+  }
+
+  const openGroups = () => {
+    resetGroupForm()
+    setGroupsOpen(true)
+  }
+
+  const startRename = (group: MuscleGroupRecord) => {
+    setEditingGroupId(group.id)
+    setGroupName(group.name)
+    setGroupError(null)
+  }
+
+  const handleSaveGroup = async () => {
+    try {
+      if (editingGroupId) {
+        await renameMuscleGroup(editingGroupId, groupName)
+        toast.success('Группа переименована')
+      } else {
+        await createMuscleGroup(groupName)
+        toast.success('Группа добавлена')
+      }
+      resetGroupForm()
+    } catch (error) {
+      setGroupError(
+        error instanceof Error ? error.message : 'Не удалось сохранить',
+      )
+    }
+  }
+
+  const handleDeleteGroup = async (group: MuscleGroupRecord) => {
+    const count = exercises.filter(
+      (exercise) => exercise.muscleGroupId === group.id,
+    ).length
+    const message =
+      count > 0
+        ? `${phraseForGroup(group)} перейдут в «Без группы». Удалить группу?`
+        : `Удалить группу «${group.name}»?`
+    if (!window.confirm(message)) return
+
+    try {
+      await deleteMuscleGroup(group.id)
+      if (groupFilter === group.id) setGroupFilter('all')
+      if (editingGroupId === group.id) resetGroupForm()
+      toast.success('Группа удалена')
+    } catch (error) {
+      setGroupError(
+        error instanceof Error ? error.message : 'Не удалось удалить',
+      )
+    }
+  }
+
+  const hintFor = (exercise: Exercise): string | undefined => {
+    const hint = lastPerformances[exercise.id]
+    return hint ? `${hint.relative} · ${hint.topSet}` : undefined
+  }
+
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
       <PageHeader
         eyebrow="Библиотека"
         title="Упражнения"
         action={
-          <IconButton
-            label="Создать упражнение"
-            variant="secondary"
-            size="icon"
-            onClick={openCreate}
-          >
-            <Plus size={19} />
-          </IconButton>
+          <div className="flex items-center gap-1.5">
+            <IconButton
+              label="Группы мышц"
+              variant="secondary"
+              size="icon"
+              onClick={openGroups}
+            >
+              <Tags size={18} />
+            </IconButton>
+            <IconButton
+              label="Создать упражнение"
+              variant="secondary"
+              size="icon"
+              onClick={openCreate}
+            >
+              <Plus size={19} />
+            </IconButton>
+          </div>
         }
       >
         <SearchField value={query} onValueChange={setQuery} />
         <div className="no-scrollbar -mx-4 flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-0.5">
-          <Chip selected={muscle === 'Все'} onClick={() => setMuscle('Все')}>
+          <Chip
+            selected={groupFilter === 'all'}
+            onClick={() => setGroupFilter('all')}
+          >
             Все
           </Chip>
-          {MUSCLE_GROUPS.map((group) => (
+          {groups.map((group) => (
             <Chip
-              key={group}
-              selected={muscle === group}
-              onClick={() => setMuscle(group)}
+              key={group.id}
+              selected={groupFilter === group.id}
+              onClick={() => setGroupFilter(group.id)}
             >
-              {group}
+              {group.name}
             </Chip>
           ))}
+          <Chip
+            icon={<Plus size={12} />}
+            onClick={openGroups}
+            className="border-dashed"
+          >
+            Группы
+          </Chip>
         </div>
       </PageHeader>
 
@@ -180,6 +339,7 @@ export const ExercisesPage = () => {
                     <ExerciseRow
                       key={exercise.id}
                       exercise={exercise}
+                      hint={hintFor(exercise)}
                       onClick={() => setSelectedId(exercise.id)}
                     />
                   ))}
@@ -190,7 +350,12 @@ export const ExercisesPage = () => {
 
           <section className="flex flex-col gap-2">
             <SectionHead
-              title={muscle === 'Все' ? 'Все упражнения' : muscle}
+              title={
+                groupFilter === 'all'
+                  ? 'Все упражнения'
+                  : (groups.find((group) => group.id === groupFilter)
+                      ?.name ?? 'Группа')
+              }
               subtitle={`${filtered.length} из ${exercises.length}`}
             />
             {filtered.length > 0 ? (
@@ -200,6 +365,7 @@ export const ExercisesPage = () => {
                     <ExerciseRow
                       key={exercise.id}
                       exercise={exercise}
+                      hint={hintFor(exercise)}
                       onClick={() => setSelectedId(exercise.id)}
                     />
                   ))}
@@ -209,7 +375,7 @@ export const ExercisesPage = () => {
               <EmptyState
                 icon={<Dumbbell size={20} />}
                 title="Упражнений не найдено"
-                description="Измени запрос или создай новое упражнение в библиотеке."
+                description="Измени запрос, выбери другую группу или создай упражнение."
                 action={
                   <Button
                     size="sm"
@@ -280,7 +446,48 @@ export const ExercisesPage = () => {
             <Card className="gap-0 overflow-hidden p-0">
               <div className="px-3.5 pt-3 pb-2.5">
                 <SectionHead
-                  title="Последние результаты"
+                  title="Последний раз"
+                  subtitle={
+                    lastPerformance
+                      ? lastPerformance.relative
+                      : 'Ещё не выполнял'
+                  }
+                />
+              </div>
+              <div className="divide-y divide-border">
+                {lastPerformance ? (
+                  lastPerformance.sets.map((set, index) => (
+                    <div
+                      key={`${set.weight}-${set.reps}-${index}`}
+                      className="flex items-center gap-2.5 px-3.5 py-2.5"
+                    >
+                      <span className="tabular w-6 shrink-0 text-center text-[11px] font-semibold text-subtle">
+                        {index + 1}
+                      </span>
+                      <span className="tabular flex-1 text-[12.5px] font-semibold">
+                        {formatWeight(set.weight)} кг × {set.reps}
+                      </span>
+                      {set.done ? (
+                        <Check
+                          size={14}
+                          className="text-primary"
+                          strokeWidth={3}
+                        />
+                      ) : null}
+                    </div>
+                  ))
+                ) : (
+                  <p className="px-3.5 py-3 text-[11.5px] text-subtle">
+                    Это упражнение ещё не входило в завершённую тренировку.
+                  </p>
+                )}
+              </div>
+            </Card>
+
+            <Card className="gap-0 overflow-hidden p-0">
+              <div className="px-3.5 pt-3 pb-2.5">
+                <SectionHead
+                  title="Лучшие результаты"
                   subtitle="Из истории тренировок"
                 />
               </div>
@@ -353,17 +560,31 @@ export const ExercisesPage = () => {
           <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
             Группа мышц
           </span>
-          <div className="flex flex-wrap gap-1.5">
-            {MUSCLE_GROUPS.map((group) => (
-              <Chip
-                key={group}
-                selected={form.muscle === group}
-                onClick={() => updateForm('muscle', group)}
-              >
-                {group}
-              </Chip>
-            ))}
-          </div>
+          {groups.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {groups.map((group) => (
+                <Chip
+                  key={group.id}
+                  selected={form.muscleGroupId === group.id}
+                  onClick={() =>
+                    updateForm('muscleGroupId', group.id)
+                  }
+                >
+                  {group.name}
+                </Chip>
+              ))}
+            </div>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={openGroups}
+              className="w-fit"
+            >
+              <Tags size={14} />
+              Создать группу
+            </Button>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -405,11 +626,103 @@ export const ExercisesPage = () => {
         <Button
           className="w-full"
           onClick={() => void handleCreate()}
-          disabled={saving}
+          disabled={saving || groups.length === 0}
         >
           <Plus size={16} />
           Создать упражнение
         </Button>
+      </BottomSheet>
+
+      <BottomSheet
+        open={groupsOpen}
+        onOpenChange={(open) => {
+          setGroupsOpen(open)
+          if (!open) resetGroupForm()
+        }}
+        title="Группы мышц"
+        description="Группы используются в библиотеке и статистике"
+      >
+        <div className="flex items-end gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Label htmlFor="muscle-group-name">Название группы</Label>
+            <Input
+              id="muscle-group-name"
+              value={groupName}
+              onChange={(event) => {
+                setGroupName(event.target.value)
+                setGroupError(null)
+              }}
+              placeholder="Например, Кардио"
+            />
+          </div>
+          <Button
+            onClick={() => void handleSaveGroup()}
+            disabled={!groupName.trim()}
+          >
+            {editingGroupId ? <Check size={15} /> : <Plus size={15} />}
+            {editingGroupId ? 'Сохранить' : 'Добавить'}
+          </Button>
+        </div>
+
+        {editingGroupId ? (
+          <Button variant="ghost" size="sm" onClick={resetGroupForm}>
+            Отменить переименование
+          </Button>
+        ) : null}
+
+        {groupError ? (
+          <p className="rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2 text-[11.5px] text-danger">
+            {groupError}
+          </p>
+        ) : null}
+
+        <Card className="gap-0 overflow-hidden p-0">
+          <div className="divide-y divide-border">
+            {groups.map((group) => (
+              <div
+                key={group.id}
+                className="flex items-center gap-2.5 px-3.5 py-2.5"
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-[13px] font-semibold">
+                    {group.name}
+                  </span>
+                  <span className="text-[10.5px] text-subtle">
+                    {phraseForGroup(group)}
+                  </span>
+                </span>
+                {group.id === UNGROUPED_GROUP_ID ? (
+                  <Badge variant="outline">служебная</Badge>
+                ) : (
+                  <div className="flex items-center gap-1">
+                    <IconButton
+                      label={`Переименовать группу ${group.name}`}
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => startRename(group)}
+                    >
+                      <Pencil size={14} />
+                    </IconButton>
+                    <IconButton
+                      label={`Удалить группу ${group.name}`}
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-danger hover:text-danger"
+                      onClick={() => void handleDeleteGroup(group)}
+                    >
+                      <Trash2 size={14} />
+                    </IconButton>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <p className="text-[10.5px] leading-relaxed text-subtle">
+          При удалении группы её упражнения переходят в «Без группы».
+          Исторические тренировки сохраняют прежние названия.
+        </p>
       </BottomSheet>
     </div>
   )

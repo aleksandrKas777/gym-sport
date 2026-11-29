@@ -56,6 +56,7 @@ function pull_(sinceRev) {
   var meta = readMeta_();
   var lastRev = Number(meta.lastRev || 0);
   var changes = {
+    muscleGroups: [],
     exercises: [],
     workouts: [],
     workoutExercises: [],

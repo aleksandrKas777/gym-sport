@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 export type ExerciseRowProps = {
   exercise: Exercise
   added?: boolean
+  hint?: string
   onClick?: () => void
   className?: string
 }
@@ -13,6 +14,7 @@ export type ExerciseRowProps = {
 export const ExerciseRow = ({
   exercise,
   added = false,
+  hint,
   onClick,
   className,
 }: ExerciseRowProps) => {
@@ -38,6 +40,11 @@ export const ExerciseRow = ({
         <span className="truncate text-[11px] text-subtle">
           {exercise.muscle} · {exercise.equipment}
         </span>
+        {hint ? (
+          <span className="truncate text-[10px] text-subtle/80">
+            {hint}
+          </span>
+        ) : null}
       </span>
       {added ? (
         <span className="grid size-6.5 shrink-0 place-items-center rounded-full bg-primary/12 text-primary">

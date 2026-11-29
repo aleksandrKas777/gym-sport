@@ -43,6 +43,30 @@ export const formatLongDate = (iso: string): string => {
   }).format(new Date(iso))
 };
 
+/** «сегодня», «вчера», «3 дня назад», «2 нед. назад». */
+export const formatRelativeDate = (
+  iso: string,
+  base = new Date(),
+): string => {
+  const date = new Date(iso)
+  const today = new Date(base.getFullYear(), base.getMonth(), base.getDate())
+  const target = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  )
+  const days = Math.round(
+    (today.getTime() - target.getTime()) / 86_400_000,
+  )
+
+  if (days <= 0) return 'сегодня'
+  if (days === 1) return 'вчера'
+  if (days < 7) return `${days} дн. назад`
+  if (days < 30) return `${Math.floor(days / 7)} нед. назад`
+  if (days < 365) return `${Math.floor(days / 30)} мес. назад`
+  return `${Math.floor(days / 365)} г. назад`
+}
+
 /** Секунды → «6:20» (часы и минуты). */
 export const formatHoursMinutes = (totalSeconds: number): string => {
   const safe = Math.max(0, Math.floor(totalSeconds))

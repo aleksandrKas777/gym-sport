@@ -6,6 +6,7 @@ export type {
   EntityMeta,
   EntityRecord,
   MuscleGroup,
+  MuscleGroupRecord,
   OutboxItem,
   Period,
   SyncEntity,
@@ -25,6 +26,22 @@ export type ExerciseHistoryEntry = {
   date: string
   value: string
   tone: 'accent' | 'neutral'
+}
+
+export type LastExercisePerformance = {
+  workoutId: string
+  startedAt: string
+  relative: string
+  sets: Array<{
+    weight: number
+    reps: number
+    done: boolean
+  }>
+}
+
+export type ExercisePerformanceHint = {
+  relative: string
+  topSet: string
 }
 
 export type MuscleSlice = {
@@ -57,6 +74,7 @@ export type WorkoutExercise = {
   exerciseId: string
   name: string
   muscle: MuscleGroup
+  muscleGroupId?: string
   equipment: string
   sets: WorkoutSet[]
 }

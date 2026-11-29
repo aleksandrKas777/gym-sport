@@ -1,19 +1,46 @@
 import { z } from 'zod'
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 export const APP_ID = 'gym-sport'
 
-export const muscleGroupSchema = z.enum([
-  'Грудь',
-  'Спина',
-  'Ноги',
-  'Плечи',
-  'Руки',
-  'Пресс',
-])
-export type MuscleGroup = z.infer<typeof muscleGroupSchema>
+export const muscleGroupNameSchema = z.string().min(1)
+export type MuscleGroup = z.infer<typeof muscleGroupNameSchema>
 
-export const MUSCLE_GROUPS: MuscleGroup[] = [...muscleGroupSchema.options]
+export const UNGROUPED_GROUP_ID = 'muscle-group-ungrouped'
+export const UNGROUPED_GROUP_NAME = 'Без группы'
+
+export const DEFAULT_MUSCLE_GROUPS = [
+  { id: 'muscle-group-chest', name: 'Грудь', position: 0 },
+  { id: 'muscle-group-back', name: 'Спина', position: 1 },
+  { id: 'muscle-group-legs', name: 'Ноги', position: 2 },
+  { id: 'muscle-group-shoulders', name: 'Плечи', position: 3 },
+  { id: 'muscle-group-arms', name: 'Руки', position: 4 },
+  { id: 'muscle-group-abs', name: 'Пресс', position: 5 },
+] as const
+
+const DEFAULT_GROUP_IDS: Record<string, string> = {
+  Грудь: 'muscle-group-chest',
+  Спина: 'muscle-group-back',
+  Ноги: 'muscle-group-legs',
+  Плечи: 'muscle-group-shoulders',
+  Руки: 'muscle-group-arms',
+  Пресс: 'muscle-group-abs',
+}
+
+/** Имя группы → стабильный ID. Используется при миграции на клиенте и в таблице. */
+export const muscleGroupIdForName = (name: string): string => {
+  const normalized = name.trim()
+  if (normalized === UNGROUPED_GROUP_NAME) return UNGROUPED_GROUP_ID
+  return (
+    DEFAULT_GROUP_IDS[normalized] ??
+    `muscle-group-${encodeURIComponent(normalized)}`
+  )
+}
+
+/** Названия стартовых групп для демо-данных и обратной совместимости. */
+export const MUSCLE_GROUPS: MuscleGroup[] = DEFAULT_MUSCLE_GROUPS.map(
+  (group) => group.name,
+)
 
 export const trendSchema = z.enum(['up', 'down', 'flat'])
 export type Trend = z.infer<typeof trendSchema>
@@ -25,6 +52,7 @@ export const workoutStatusSchema = z.enum(['active', 'completed'])
 export type WorkoutStatus = z.infer<typeof workoutStatusSchema>
 
 export const syncEntitySchema = z.enum([
+  'muscleGroups',
   'exercises',
   'workouts',
   'workoutExercises',
@@ -40,10 +68,20 @@ export const entityMetaSchema = z.object({
 })
 export type EntityMeta = z.infer<typeof entityMetaSchema>
 
+export const muscleGroupRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    position: z.number().int().min(0),
+  })
+  .extend(entityMetaSchema.shape)
+export type MuscleGroupRecord = z.infer<typeof muscleGroupRecordSchema>
+
 export const exerciseSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  muscle: muscleGroupSchema,
+  muscle: muscleGroupNameSchema,
+  muscleGroupId: z.string().min(1),
   equipment: z.string(),
   defaultWeight: z.number().min(0),
   defaultReps: z.number().int().min(0),
@@ -75,7 +113,7 @@ export const workoutExerciseRecordSchema = z
     workoutId: z.string().min(1),
     exerciseId: z.string().min(1),
     name: z.string().min(1),
-    muscle: muscleGroupSchema,
+    muscle: muscleGroupNameSchema,
     equipment: z.string(),
     position: z.number().int().min(0),
   })
@@ -113,6 +151,7 @@ export const metaEntrySchema = z.object({
 export type MetaEntry = z.infer<typeof metaEntrySchema>
 
 export const entityRecordSchema = z.union([
+  muscleGroupRecordSchema,
   exerciseRecordSchema,
   workoutRecordSchema,
   workoutExerciseRecordSchema,

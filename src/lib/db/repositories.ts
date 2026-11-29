@@ -1,9 +1,16 @@
-import { formatShortDate, formatWeight } from '@/lib/format'
+import {
+  formatRelativeDate,
+  formatShortDate,
+  formatWeight,
+} from '@/lib/format'
 import type {
   Exercise,
   ExerciseHistoryEntry,
+  ExercisePerformanceHint,
   ExerciseRecord,
   EntityRecord,
+  LastExercisePerformance,
+  MuscleGroupRecord,
   OutboxItem,
   SyncEntity,
   WorkoutExercise,
@@ -13,6 +20,10 @@ import type {
   WorkoutSetRecord,
 } from '@/types'
 import { db } from './db'
+import {
+  UNGROUPED_GROUP_ID,
+  UNGROUPED_GROUP_NAME,
+} from './schema'
 
 const now = () => new Date().toISOString()
 
@@ -64,6 +75,190 @@ export const listExercises = async (): Promise<Exercise[]> => {
     .filter((record) => record.deletedAt === null)
     .toArray()
   return records.sort((left, right) => left.name.localeCompare(right.name, 'ru'))
+}
+
+export const listMuscleGroups = async (): Promise<MuscleGroupRecord[]> => {
+  const records = await db.muscleGroups
+    .filter((record) => record.deletedAt === null)
+    .toArray()
+  return records.sort(
+    (left, right) =>
+      left.position - right.position ||
+      left.name.localeCompare(right.name, 'ru'),
+  )
+}
+
+const ensureUngroupedGroup = async (): Promise<MuscleGroupRecord> => {
+  const existing = await db.muscleGroups.get(UNGROUPED_GROUP_ID)
+  if (existing && existing.deletedAt === null) return existing
+
+  const timestamp = now()
+  const record: MuscleGroupRecord = {
+    id: UNGROUPED_GROUP_ID,
+    name: UNGROUPED_GROUP_NAME,
+    position: 999,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    deletedAt: null,
+    rev: 0,
+  }
+
+  await db.transaction('rw', db.muscleGroups, db.outbox, async () => {
+    await db.muscleGroups.put(record)
+    await queueChange('muscleGroups', record.id)
+  })
+
+  return record
+}
+
+const assertUniqueGroupName = async (
+  name: string,
+  exceptId?: string,
+): Promise<void> => {
+  const groups = await db.muscleGroups
+    .filter((record) => record.deletedAt === null)
+    .toArray()
+  const normalized = name.toLocaleLowerCase('ru-RU')
+  const duplicate = groups.find(
+    (group) =>
+      group.id !== exceptId &&
+      group.name.toLocaleLowerCase('ru-RU') === normalized,
+  )
+  if (duplicate) {
+    throw new Error('Группа с таким названием уже существует')
+  }
+}
+
+export const createMuscleGroup = async (
+  name: string,
+): Promise<MuscleGroupRecord> => {
+  const trimmed = name.trim()
+  if (!trimmed) throw new Error('Название группы не может быть пустым')
+  await assertUniqueGroupName(trimmed)
+
+  const groups = await db.muscleGroups.toArray()
+  const position =
+    groups.reduce((max, group) => Math.max(max, group.position), 0) + 1
+  const timestamp = now()
+  const record: MuscleGroupRecord = {
+    id: crypto.randomUUID(),
+    name: trimmed,
+    position,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    deletedAt: null,
+    rev: 0,
+  }
+
+  await db.transaction('rw', db.muscleGroups, db.outbox, async () => {
+    await db.muscleGroups.put(record)
+    await queueChange('muscleGroups', record.id)
+  })
+
+  return record
+}
+
+export const renameMuscleGroup = async (
+  id: string,
+  name: string,
+): Promise<void> => {
+  if (id === UNGROUPED_GROUP_ID) {
+    throw new Error('Группу «Без группы» нельзя переименовать')
+  }
+
+  const trimmed = name.trim()
+  if (!trimmed) throw new Error('Название группы не может быть пустым')
+  await assertUniqueGroupName(trimmed, id)
+
+  const group = await db.muscleGroups.get(id)
+  if (!group || group.deletedAt !== null) {
+    throw new Error('Группа не найдена')
+  }
+
+  const timestamp = now()
+  const exercises = await db.exercises
+    .where('muscleGroupId')
+    .equals(id)
+    .toArray()
+
+  await db.transaction(
+    'rw',
+    db.muscleGroups,
+    db.exercises,
+    db.outbox,
+    async () => {
+      await db.muscleGroups.put({
+        ...group,
+        name: trimmed,
+        updatedAt: timestamp,
+      })
+      await queueChange('muscleGroups', id)
+
+      if (exercises.length > 0) {
+        await db.exercises.bulkPut(
+          exercises.map((exercise) => ({
+            ...exercise,
+            muscle: trimmed,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          exercises.map((exercise) =>
+            queueChange('exercises', exercise.id),
+          ),
+        )
+      }
+    },
+  )
+}
+
+export const deleteMuscleGroup = async (id: string): Promise<number> => {
+  if (id === UNGROUPED_GROUP_ID) {
+    throw new Error('Группу «Без группы» нельзя удалить')
+  }
+
+  const group = await db.muscleGroups.get(id)
+  if (!group || group.deletedAt !== null) return 0
+
+  const fallback = await ensureUngroupedGroup()
+  const exercises = await db.exercises
+    .where('muscleGroupId')
+    .equals(id)
+    .toArray()
+  const timestamp = now()
+
+  await db.transaction(
+    'rw',
+    db.muscleGroups,
+    db.exercises,
+    db.outbox,
+    async () => {
+      await db.muscleGroups.put({
+        ...group,
+        deletedAt: timestamp,
+        updatedAt: timestamp,
+      })
+      await queueChange('muscleGroups', id)
+
+      if (exercises.length > 0) {
+        await db.exercises.bulkPut(
+          exercises.map((exercise) => ({
+            ...exercise,
+            muscle: fallback.name,
+            muscleGroupId: fallback.id,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          exercises.map((exercise) =>
+            queueChange('exercises', exercise.id),
+          ),
+        )
+      }
+    },
+  )
+
+  return exercises.length
 }
 
 export const createExercise = async (
@@ -181,6 +376,88 @@ export const listRecentExerciseIds = async (
   return recent.slice(0, limit)
 }
 
+export const getLastExercisePerformance = async (
+  exerciseId: string,
+): Promise<LastExercisePerformance | null> => {
+  const records = await db.workoutExercises
+    .where('exerciseId')
+    .equals(exerciseId)
+    .toArray()
+  const active = records.filter((record) => record.deletedAt === null)
+  if (active.length === 0) return null
+
+  const workouts = await db.workouts
+    .where('id')
+    .anyOf(active.map((record) => record.workoutId))
+    .toArray()
+  const completed = workouts
+    .filter(
+      (workout) =>
+        workout.status === 'completed' && workout.deletedAt === null,
+    )
+    .sort((left, right) =>
+      right.startedAt.localeCompare(left.startedAt),
+    )
+
+  for (const workout of completed) {
+    const candidates = active
+      .filter((record) => record.workoutId === workout.id)
+      .sort((left, right) => left.position - right.position)
+
+    for (const candidate of candidates) {
+      const sets = await db.sets
+        .where('workoutExerciseId')
+        .equals(candidate.id)
+        .toArray()
+      const sorted = sets
+        .filter((set) => set.deletedAt === null)
+        .sort((left, right) => left.position - right.position)
+      const done = sorted.filter((set) => set.done)
+      const display = done.length > 0 ? done : sorted
+      if (display.length === 0) continue
+
+      return {
+        workoutId: workout.id,
+        startedAt: workout.startedAt,
+        relative: formatRelativeDate(workout.startedAt),
+        sets: display.map((set) => ({
+          weight: set.weight,
+          reps: set.reps,
+          done: set.done,
+        })),
+      }
+    }
+  }
+
+  return null
+}
+
+export const listLastPerformances = async (
+  exerciseIds: string[],
+): Promise<Record<string, ExercisePerformanceHint>> => {
+  const entries = await Promise.all(
+    exerciseIds.map(async (id) => ({
+      id,
+      performance: await getLastExercisePerformance(id),
+    })),
+  )
+
+  const result: Record<string, ExercisePerformanceHint> = {}
+  for (const entry of entries) {
+    if (!entry.performance) continue
+    const top = [...entry.performance.sets].sort(
+      (left, right) => right.weight - left.weight,
+    )[0]
+    if (!top) continue
+    result[entry.id] = {
+      relative: entry.performance.relative,
+      topSet: `${formatWeight(top.weight)} кг × ${top.reps}`,
+    }
+  }
+
+  return result
+}
+
 export const addExerciseToWorkout = async (
   workoutId: string,
   exercise: Exercise,
@@ -201,6 +478,7 @@ export const addExerciseToWorkout = async (
     .toArray()
   const position = all.length
   const timestamp = now()
+  const lastPerformance = await getLastExercisePerformance(exercise.id)
 
   const record: WorkoutExerciseRecord = {
     id: crypto.randomUUID(),
@@ -213,19 +491,24 @@ export const addExerciseToWorkout = async (
     ...baseMeta(),
   }
 
-  const sets: WorkoutSetRecord[] = [0, 1, 2].map((index) => ({
-    id: crypto.randomUUID(),
-    workoutExerciseId: record.id,
-    position: index,
-    weight: exercise.defaultWeight,
-    reps: exercise.defaultReps,
-    done: false,
-    previous: null,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    deletedAt: null,
-    rev: 0,
-  }))
+  const sets: WorkoutSetRecord[] = [0, 1, 2].map((index) => {
+    const previous = lastPerformance?.sets[index]
+    return {
+      id: crypto.randomUUID(),
+      workoutExerciseId: record.id,
+      position: index,
+      weight: exercise.defaultWeight,
+      reps: exercise.defaultReps,
+      done: false,
+      previous: previous
+        ? `${formatWeight(previous.weight)} кг × ${previous.reps}`
+        : null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      deletedAt: null,
+      rev: 0,
+    }
+  })
 
   await db.transaction(
     'rw',
@@ -441,6 +724,8 @@ export const readEntityRecord = async (
   id: string,
 ): Promise<EntityRecord | undefined> => {
   switch (entity) {
+    case 'muscleGroups':
+      return db.muscleGroups.get(id)
     case 'exercises':
       return db.exercises.get(id)
     case 'workouts':
@@ -465,6 +750,15 @@ export const markEntitySynced = async (
   const key = `${entity}:${id}`
 
   switch (entity) {
+    case 'muscleGroups': {
+      const record = await db.muscleGroups.get(id)
+      if (!record || record.updatedAt !== expectedUpdatedAt) return
+      await db.transaction('rw', db.muscleGroups, db.outbox, async () => {
+        await db.muscleGroups.put({ ...record, rev })
+        await db.outbox.delete(key)
+      })
+      return
+    }
     case 'exercises': {
       const record = await db.exercises.get(id)
       if (!record || record.updatedAt !== expectedUpdatedAt) return
@@ -526,14 +820,18 @@ export const countPendingChanges = async (): Promise<number> => {
 export const queueAllLocalRecords = async (): Promise<void> => {
   await db.transaction(
     'rw',
-    db.exercises,
-    db.workouts,
-    db.workoutExercises,
-    db.sets,
-    db.outbox,
+    [
+      db.muscleGroups,
+      db.exercises,
+      db.workouts,
+      db.workoutExercises,
+      db.sets,
+      db.outbox,
+    ],
     async () => {
-      const [exercises, workouts, workoutExercises, sets] =
+      const [groups, exercises, workouts, workoutExercises, sets] =
         await Promise.all([
+          db.muscleGroups.toArray(),
           db.exercises.toArray(),
           db.workouts.toArray(),
           db.workoutExercises.toArray(),
@@ -541,6 +839,15 @@ export const queueAllLocalRecords = async (): Promise<void> => {
         ])
 
       const items: OutboxItem[] = [
+        ...groups
+          .filter((record) => record.deletedAt === null)
+          .map((record) => ({
+            key: `muscleGroups:${record.id}`,
+            entity: 'muscleGroups' as const,
+            entityId: record.id,
+            createdAt: now(),
+            attempts: 0,
+          })),
         ...exercises
           .filter((record) => record.deletedAt === null)
           .map((record) => ({
@@ -587,13 +894,17 @@ export const queueAllLocalRecords = async (): Promise<void> => {
 export const clearLocalData = async (): Promise<void> => {
   await db.transaction(
     'rw',
-    db.exercises,
-    db.workouts,
-    db.workoutExercises,
-    db.sets,
-    db.outbox,
+    [
+      db.muscleGroups,
+      db.exercises,
+      db.workouts,
+      db.workoutExercises,
+      db.sets,
+      db.outbox,
+    ],
     async () => {
       await Promise.all([
+        db.muscleGroups.clear(),
         db.exercises.clear(),
         db.workouts.clear(),
         db.workoutExercises.clear(),

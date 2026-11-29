@@ -31,10 +31,11 @@ import {
   getActiveWorkout,
   getWorkoutExercises,
   listExercises,
+  listLastPerformances,
+  listMuscleGroups,
   startWorkout,
   updateSet,
 } from '@/lib/db/repositories'
-import { MUSCLE_GROUPS } from '@/lib/db/schema'
 import {
   formatClock,
   formatLongDate,
@@ -43,7 +44,7 @@ import {
 import { runSync } from '@/lib/sync/engine'
 import type {
   Exercise,
-  MuscleGroup,
+  ExercisePerformanceHint,
   WorkoutExercise,
   WorkoutSet,
 } from '@/types'
@@ -55,6 +56,7 @@ type RestState = {
 }
 
 const EMPTY_EXERCISES: WorkoutExercise[] = []
+const EMPTY_PERFORMANCES: Record<string, ExercisePerformanceHint> = {}
 
 const StatPill = ({
   icon,
@@ -104,10 +106,19 @@ export const WorkoutPage = () => {
     }
   }, [])
   const exercisesList = useLiveQuery(() => listExercises(), [], [])
+  const groups = useLiveQuery(() => listMuscleGroups(), [], [])
+  const lastPerformances = useLiveQuery(
+    () =>
+      listLastPerformances(
+        exercisesList.map((exercise) => exercise.id),
+      ),
+    [exercisesList],
+    EMPTY_PERFORMANCES,
+  )
   const [rest, setRest] = useState<RestState | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [muscle, setMuscle] = useState<MuscleGroup | 'Все'>('Все')
+  const [groupFilter, setGroupFilter] = useState<string | 'all'>('all')
   const [now, setNow] = useState(() => Date.now())
 
   const restId = rest?.exerciseId
@@ -155,14 +166,16 @@ export const WorkoutPage = () => {
   const filteredExercises = useMemo(() => {
     const search = query.trim().toLowerCase()
     return exercisesList.filter((exercise) => {
-      const matchesMuscle = muscle === 'Все' || exercise.muscle === muscle
+      const matchesGroup =
+        groupFilter === 'all' ||
+        exercise.muscleGroupId === groupFilter
       const matchesQuery =
         !search ||
         exercise.name.toLowerCase().includes(search) ||
         exercise.equipment.toLowerCase().includes(search)
-      return matchesMuscle && matchesQuery
+      return matchesGroup && matchesQuery
     })
-  }, [exercisesList, query, muscle])
+  }, [exercisesList, query, groupFilter])
 
   const addedIds = useMemo(
     () => new Set(exercises.map((exercise) => exercise.exerciseId)),
@@ -208,7 +221,7 @@ export const WorkoutPage = () => {
     void addExerciseToWorkout(workout.id, exercise)
     setSheetOpen(false)
     setQuery('')
-    setMuscle('Все')
+    setGroupFilter('all')
     toast.success('Упражнение добавлено', {
       description: exercise.name,
     })
@@ -217,7 +230,7 @@ export const WorkoutPage = () => {
   const closeSheet = () => {
     setSheetOpen(false)
     setQuery('')
-    setMuscle('Все')
+    setGroupFilter('all')
   }
 
   const handleStart = () => {
@@ -361,16 +374,19 @@ export const WorkoutPage = () => {
         />
 
         <div className="no-scrollbar -mx-4 flex shrink-0 gap-1.5 overflow-x-auto px-4">
-          <Chip selected={muscle === 'Все'} onClick={() => setMuscle('Все')}>
+          <Chip
+            selected={groupFilter === 'all'}
+            onClick={() => setGroupFilter('all')}
+          >
             Все
           </Chip>
-          {MUSCLE_GROUPS.map((group) => (
+          {groups.map((group) => (
             <Chip
-              key={group}
-              selected={muscle === group}
-              onClick={() => setMuscle(group)}
+              key={group.id}
+              selected={groupFilter === group.id}
+              onClick={() => setGroupFilter(group.id)}
             >
-              {group}
+              {group.name}
             </Chip>
           ))}
         </div>
@@ -383,6 +399,11 @@ export const WorkoutPage = () => {
                   key={exercise.id}
                   exercise={exercise}
                   added={addedIds.has(exercise.id)}
+                  hint={
+                    lastPerformances[exercise.id]
+                      ? `${lastPerformances[exercise.id].relative} · ${lastPerformances[exercise.id].topSet}`
+                      : undefined
+                  }
                   onClick={() => addExercise(exercise)}
                 />
               ))}

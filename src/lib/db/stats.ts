@@ -49,6 +49,25 @@ const MUSCLE_COLORS: Record<string, string> = {
   Плечи: '#fbbf24',
   Руки: '#ff5a5f',
   Пресс: '#34d399',
+  'Без группы': '#9aa1ac',
+}
+
+const EXTRA_GROUP_COLORS = [
+  '#f472b6',
+  '#22d3ee',
+  '#fb923c',
+  '#c084fc',
+  '#4ade80',
+  '#facc15',
+  '#38bdf8',
+]
+
+const colorForMuscle = (label: string): string => {
+  const preset = MUSCLE_COLORS[label]
+  if (preset) return preset
+  let hash = 0
+  for (const char of label) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return EXTRA_GROUP_COLORS[hash % EXTRA_GROUP_COLORS.length]
 }
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
@@ -389,7 +408,7 @@ const buildMuscleSplit = (bundles: WorkoutBundle[]): MuscleSlice[] => {
     .map(([label, volume]) => ({
       label,
       value: Math.round((volume / total) * 100),
-      color: MUSCLE_COLORS[label] ?? '#9aa1ac',
+      color: colorForMuscle(label),
     }))
 }
 

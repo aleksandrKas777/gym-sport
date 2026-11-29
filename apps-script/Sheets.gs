@@ -2,14 +2,22 @@ function getSpreadsheet_() {
   var active = SpreadsheetApp.getActiveSpreadsheet();
   if (active) return active;
 
-  var id = PropertiesService.getScriptProperties().getProperty(
+  var value = PropertiesService.getScriptProperties().getProperty(
     'SPREADSHEET_ID',
   );
+  var id = normalizeSpreadsheetId_(value);
   if (id) return SpreadsheetApp.openById(id);
 
   throw new Error(
-    'Скрипт должен быть привязан к таблице или задай SPREADSHEET_ID в Script Properties.',
+    'Задай SPREADSHEET_ID в Script Properties — ID таблицы или полную ссылку на неё.',
   );
+}
+
+function normalizeSpreadsheetId_(value) {
+  var text = String(value || '').trim();
+  if (!text) return '';
+  var match = text.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return match ? match[1] : text;
 }
 
 function getSheet_(name) {
@@ -19,7 +27,58 @@ function getSheet_(name) {
   return spreadsheet.insertSheet(name);
 }
 
+var DEFAULT_MUSCLE_GROUPS = [
+  { id: 'muscle-group-chest', name: 'Грудь', position: 0 },
+  { id: 'muscle-group-back', name: 'Спина', position: 1 },
+  { id: 'muscle-group-legs', name: 'Ноги', position: 2 },
+  { id: 'muscle-group-shoulders', name: 'Плечи', position: 3 },
+  { id: 'muscle-group-arms', name: 'Руки', position: 4 },
+  { id: 'muscle-group-abs', name: 'Пресс', position: 5 },
+];
+
+var DEFAULT_MUSCLE_GROUP_IDS = {
+  Грудь: 'muscle-group-chest',
+  Спина: 'muscle-group-back',
+  Ноги: 'muscle-group-legs',
+  Плечи: 'muscle-group-shoulders',
+  Руки: 'muscle-group-arms',
+  Пресс: 'muscle-group-abs',
+};
+
+var UNGROUPED_GROUP_ID = 'muscle-group-ungrouped';
+var UNGROUPED_GROUP_NAME = 'Без группы';
+
+function muscleGroupIdForName_(name) {
+  var normalized = String(name || '').trim();
+  if (normalized === UNGROUPED_GROUP_NAME) return UNGROUPED_GROUP_ID;
+  return (
+    DEFAULT_MUSCLE_GROUP_IDS[normalized] ||
+    'muscle-group-' + encodeURIComponent(normalized)
+  );
+}
+
 function initSheets_() {
+  var meta = readMeta_();
+  var version = Number(meta.schemaVersion || 0);
+
+  if (meta.appId && meta.appId !== APP_ID) {
+    throw new Error('Таблица принадлежит другому приложению: ' + meta.appId);
+  }
+  if (version > SCHEMA_VERSION) {
+    throw new Error(
+      'Несовместимая версия схемы: ' +
+        version +
+        '. Приложение поддерживает до ' +
+        SCHEMA_VERSION +
+        '.',
+    );
+  }
+
+  if (version === 1 || (version === 0 && hasV1Exercises_())) {
+    migrateV2_(meta);
+    meta = readMeta_();
+  }
+
   Object.keys(TABLES).forEach(function (name) {
     var sheet = getSheet_(name);
     var headers = TABLES[name];
@@ -43,25 +102,100 @@ function initSheets_() {
     }
   });
 
-  var meta = readMeta_();
-  if (meta.appId && meta.appId !== APP_ID) {
-    throw new Error('Таблица принадлежит другому приложению: ' + meta.appId);
+  if (!meta.appId) setMeta_('appId', APP_ID);
+  if (Number(meta.schemaVersion || 0) !== SCHEMA_VERSION) {
+    setMeta_('schemaVersion', SCHEMA_VERSION);
   }
-  if (
-    meta.schemaVersion &&
-    Number(meta.schemaVersion) !== SCHEMA_VERSION
-  ) {
-    throw new Error(
-      'Несовместимая версия схемы: ' +
-        meta.schemaVersion +
-        ', ожидается ' +
-        SCHEMA_VERSION,
-    );
+  if (!meta.lastRev) setMeta_('lastRev', 0);
+}
+
+function hasV1Exercises_() {
+  var sheet = getSpreadsheet_().getSheetByName('Exercises');
+  if (!sheet || sheet.getLastRow() === 0) return false;
+  var lastColumn = sheet.getLastColumn();
+  if (lastColumn === 0) return false;
+  var header = sheet
+    .getRange(1, 1, 1, lastColumn)
+    .getValues()[0]
+    .map(String);
+  return header.indexOf('muscleGroupId') === -1;
+}
+
+function migrateV2_(meta) {
+  var spreadsheet = getSpreadsheet_();
+  var exercisesSheet = spreadsheet.getSheetByName('Exercises');
+  var exerciseData = exercisesSheet
+    ? readSheet_('Exercises')
+    : { headers: [], rows: [] };
+
+  var groupNames = {};
+  DEFAULT_MUSCLE_GROUPS.forEach(function (group) {
+    groupNames[group.name] = true;
+  });
+  groupNames[UNGROUPED_GROUP_NAME] = true;
+  exerciseData.rows.forEach(function (row) {
+    var name = String(row.muscle || '').trim() || UNGROUPED_GROUP_NAME;
+    groupNames[name] = true;
+  });
+
+  var rev = Number(meta.lastRev || 0);
+  var now = new Date().toISOString();
+  var groups = [];
+  var customIndex = 0;
+
+  Object.keys(groupNames).forEach(function (name) {
+    rev += 1;
+    var preset = null;
+    DEFAULT_MUSCLE_GROUPS.forEach(function (group) {
+      if (group.name === name) preset = group;
+    });
+
+    groups.push({
+      id: muscleGroupIdForName_(name),
+      name: name,
+      position:
+        name === UNGROUPED_GROUP_NAME
+          ? 999
+          : preset
+            ? preset.position
+            : 100 + customIndex++,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: '',
+      rev: rev,
+    });
+  });
+
+  var groupsSheet = getSheet_('MuscleGroups');
+  var groupHeaders = TABLES.MuscleGroups;
+  groupsSheet.clearContents();
+  groupsSheet
+    .getRange(1, 1, 1, groupHeaders.length)
+    .setValues([groupHeaders]);
+  writeSheet_('MuscleGroups', groups);
+
+  var groupsByName = {};
+  groups.forEach(function (group) {
+    groupsByName[group.name] = group;
+  });
+
+  if (exercisesSheet) {
+    var migratedExercises = exerciseData.rows.map(function (row) {
+      var name = String(row.muscle || '').trim() || UNGROUPED_GROUP_NAME;
+      var group = groupsByName[name] || groupsByName[UNGROUPED_GROUP_NAME];
+      rev += 1;
+      return Object.assign({}, row, {
+        muscle: name,
+        muscleGroupId: group.id,
+        updatedAt: now,
+        rev: rev,
+      });
+    });
+    writeSheet_('Exercises', migratedExercises);
   }
 
-  if (!meta.appId) setMeta_('appId', APP_ID);
-  if (!meta.schemaVersion) setMeta_('schemaVersion', SCHEMA_VERSION);
-  if (!meta.lastRev) setMeta_('lastRev', 0);
+  setMeta_('schemaVersion', SCHEMA_VERSION);
+  setMeta_('lastRev', rev);
 }
 
 function bootstrap_() {
@@ -213,7 +347,12 @@ function normalizeRecord_(name, row) {
   record.deletedAt = normalizeString_(record.deletedAt);
   record.rev = normalizeNumber_(record.rev) || 0;
 
+  if (name === 'MuscleGroups') {
+    record.position = normalizeNumber_(record.position) || 0;
+  }
+
   if (name === 'Exercises') {
+    record.muscleGroupId = normalizeString_(record.muscleGroupId) || '';
     record.defaultWeight = normalizeNumber_(record.defaultWeight) || 0;
     record.defaultReps = normalizeNumber_(record.defaultReps) || 0;
     record.isRecord = normalizeBoolean_(record.isRecord);

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   exerciseRecordSchema,
+  muscleGroupRecordSchema,
   syncEntitySchema,
   workoutExerciseRecordSchema,
   workoutRecordSchema,
@@ -46,6 +47,7 @@ export type BootstrapData = Extract<
 >['data']
 
 export const changesSchema = z.object({
+  muscleGroups: z.array(muscleGroupRecordSchema),
   exercises: z.array(exerciseRecordSchema),
   workouts: z.array(workoutRecordSchema),
   workoutExercises: z.array(workoutExerciseRecordSchema),

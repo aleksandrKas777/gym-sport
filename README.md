@@ -29,10 +29,11 @@ pnpm preview      # локальный предпросмотр production-сб�
 ### Подключение Google Таблицы
 
 1. Создай пустую Google Таблицу.
-2. Открой **Расширения → Apps Script** и перенеси файлы из `apps-script/`.
-3. Запусти `setup()` — в журнале появятся URL веб-приложения и токен.
-4. Задеплой как **Web App** (Execute as: Me, Access: Anyone).
-5. При первом запуске PWA вставь URL и токен в онбординге.
+2. Создай отдельный проект на `script.google.com` и перенеси файлы из `apps-script/`.
+3. Добавь Script Property `SPREADSHEET_ID` с ID или ссылкой на таблицу.
+4. Запусти `setup()` — в журнале появятся URL веб-приложения и токен.
+5. Задеплой как **Web App** (Execute as: Me, Access: Anyone).
+6. При первом запуске PWA вставь URL и токен в онбординге.
 
 Подробная инструкция: [`apps-script/README.md`](apps-script/README.md).
 

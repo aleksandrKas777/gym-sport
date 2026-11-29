@@ -1,20 +1,29 @@
 /**
  * GYM — Apps Script Web App.
  *
- * Скрипт привязывается к Google Таблице. Все данные пишутся в неё,
- * а клиент общается с таблицей через этот API.
+ * Скрипт может быть standalone: таблица задаётся через SPREADSHEET_ID.
  */
 
 var APP_ID = 'gym-sport';
-var SCHEMA_VERSION = 1;
+var SCHEMA_VERSION = 2;
 var TOKEN_PROPERTY = 'SYNC_TOKEN';
 
 var TABLES = {
   _meta: ['key', 'value'],
+  MuscleGroups: [
+    'id',
+    'name',
+    'position',
+    'createdAt',
+    'updatedAt',
+    'deletedAt',
+    'rev',
+  ],
   Exercises: [
     'id',
     'name',
     'muscle',
+    'muscleGroupId',
     'equipment',
     'defaultWeight',
     'defaultReps',
@@ -68,6 +77,7 @@ var TABLES = {
 };
 
 var CHANGE_KEYS = {
+  MuscleGroups: 'muscleGroups',
   Exercises: 'exercises',
   Workouts: 'workouts',
   WorkoutExercises: 'workoutExercises',
@@ -119,7 +129,9 @@ function doPost(e) {
     }
 
     if (body.action === 'bootstrap') {
-      return json_({ ok: true, data: bootstrap_() });
+      return withLock_(function () {
+        return json_({ ok: true, data: bootstrap_() });
+      });
     }
 
     if (body.action === 'init') {
@@ -135,9 +147,11 @@ function doPost(e) {
     }
 
     if (body.action === 'pull') {
-      return json_({
-        ok: true,
-        data: pull_(Number(body.sinceRev) || 0),
+      return withLock_(function () {
+        return json_({
+          ok: true,
+          data: pull_(Number(body.sinceRev) || 0),
+        });
       });
     }
 

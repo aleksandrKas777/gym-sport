@@ -1,5 +1,5 @@
 import { EXERCISES } from '@/lib/mock'
-import { db } from './db'
+import { db, seedMuscleGroups } from './db'
 import type { ExerciseRecord } from './schema'
 
 const now = () => new Date().toISOString()
@@ -20,6 +20,8 @@ export const buildExerciseRecord = (
 export const seedExercises = async (
   queueForSync = true,
 ): Promise<number> => {
+  await seedMuscleGroups()
+
   const existing = await db.exercises.count()
   if (existing > 0) return 0
 

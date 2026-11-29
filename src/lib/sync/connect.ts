@@ -58,9 +58,9 @@ export const inspectTable = async (
     }
     if (data.schemaVersion !== SCHEMA_VERSION) {
       throw new Error(
-        `Несовместимая версия структуры: ${String(
+        `Версия структуры таблицы ${String(
           data.schemaVersion,
-        )}. Ожидается ${SCHEMA_VERSION}.`,
+        )}, приложению нужна ${SCHEMA_VERSION}. Обнови код Apps Script и задеплой новую версию Web App.`,
       )
     }
     return { data, mode: totalRecords(data) > 0 ? 'pull' : 'init' }

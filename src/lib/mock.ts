@@ -22,7 +22,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'bench',
     name: 'Жим лёжа',
-    muscle: 'Грудь',
+    muscle: 'Грудь', muscleGroupId: 'muscle-group-chest',
     equipment: 'Штанга',
     defaultWeight: 82.5,
     defaultReps: 8,
@@ -33,7 +33,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'incline-db',
     name: 'Жим гантелей на наклонной',
-    muscle: 'Грудь',
+    muscle: 'Грудь', muscleGroupId: 'muscle-group-chest',
     equipment: 'Гантели',
     defaultWeight: 30,
     defaultReps: 10,
@@ -43,7 +43,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'fly',
     name: 'Разводка гантелей',
-    muscle: 'Грудь',
+    muscle: 'Грудь', muscleGroupId: 'muscle-group-chest',
     equipment: 'Гантели',
     defaultWeight: 12,
     defaultReps: 12,
@@ -51,7 +51,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'pullup',
     name: 'Подтягивания',
-    muscle: 'Спина',
+    muscle: 'Спина', muscleGroupId: 'muscle-group-back',
     equipment: 'Свой вес',
     defaultWeight: 0,
     defaultReps: 10,
@@ -61,7 +61,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'row',
     name: 'Тяга штанги в наклоне',
-    muscle: 'Спина',
+    muscle: 'Спина', muscleGroupId: 'muscle-group-back',
     equipment: 'Штанга',
     defaultWeight: 60,
     defaultReps: 10,
@@ -70,7 +70,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'latpull',
     name: 'Тяга верхнего блока',
-    muscle: 'Спина',
+    muscle: 'Спина', muscleGroupId: 'muscle-group-back',
     equipment: 'Блок',
     defaultWeight: 55,
     defaultReps: 12,
@@ -79,7 +79,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'squat',
     name: 'Приседания со штангой',
-    muscle: 'Ноги',
+    muscle: 'Ноги', muscleGroupId: 'muscle-group-legs',
     equipment: 'Штанга',
     defaultWeight: 100,
     defaultReps: 6,
@@ -89,7 +89,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'legpress',
     name: 'Жим ногами',
-    muscle: 'Ноги',
+    muscle: 'Ноги', muscleGroupId: 'muscle-group-legs',
     equipment: 'Тренажёр',
     defaultWeight: 160,
     defaultReps: 12,
@@ -97,7 +97,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'rdl',
     name: 'Румынская тяга',
-    muscle: 'Ноги',
+    muscle: 'Ноги', muscleGroupId: 'muscle-group-legs',
     equipment: 'Штанга',
     defaultWeight: 90,
     defaultReps: 8,
@@ -105,7 +105,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'ohp',
     name: 'Жим стоя',
-    muscle: 'Плечи',
+    muscle: 'Плечи', muscleGroupId: 'muscle-group-shoulders',
     equipment: 'Штанга',
     defaultWeight: 40,
     defaultReps: 8,
@@ -114,7 +114,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'lateral',
     name: 'Махи гантелями в стороны',
-    muscle: 'Плечи',
+    muscle: 'Плечи', muscleGroupId: 'muscle-group-shoulders',
     equipment: 'Гантели',
     defaultWeight: 8,
     defaultReps: 15,
@@ -123,7 +123,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'curl',
     name: 'Подъём на бицепс',
-    muscle: 'Руки',
+    muscle: 'Руки', muscleGroupId: 'muscle-group-arms',
     equipment: 'Гантели',
     defaultWeight: 14,
     defaultReps: 12,
@@ -132,7 +132,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'tricep',
     name: 'Французский жим',
-    muscle: 'Руки',
+    muscle: 'Руки', muscleGroupId: 'muscle-group-arms',
     equipment: 'Гантели',
     defaultWeight: 22,
     defaultReps: 12,
@@ -140,7 +140,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'plank',
     name: 'Планка',
-    muscle: 'Пресс',
+    muscle: 'Пресс', muscleGroupId: 'muscle-group-abs',
     equipment: 'Свой вес',
     defaultWeight: 0,
     defaultReps: 60,
@@ -148,7 +148,7 @@ export const EXERCISES: Exercise[] = [
   {
     id: 'crunch',
     name: 'Скручивания на пресс',
-    muscle: 'Пресс',
+    muscle: 'Пресс', muscleGroupId: 'muscle-group-abs',
     equipment: 'Свой вес',
     defaultWeight: 0,
     defaultReps: 20,
@@ -166,7 +166,7 @@ export const ACTIVE_WORKOUT: WorkoutSession = {
       id: 'we-bench',
       exerciseId: 'bench',
       name: 'Жим лёжа',
-      muscle: 'Грудь',
+      muscle: 'Грудь', muscleGroupId: 'muscle-group-chest',
       equipment: 'Штанга',
       sets: [
         { id: 's1', weight: 80, reps: 8, done: true, previous: '80 × 8' },
@@ -178,7 +178,7 @@ export const ACTIVE_WORKOUT: WorkoutSession = {
       id: 'we-incline',
       exerciseId: 'incline-db',
       name: 'Жим гантелей на наклонной',
-      muscle: 'Грудь',
+      muscle: 'Грудь', muscleGroupId: 'muscle-group-chest',
       equipment: 'Гантели',
       sets: [
         { id: 's4', weight: 30, reps: 10, done: true, previous: '28 × 10' },
@@ -190,7 +190,7 @@ export const ACTIVE_WORKOUT: WorkoutSession = {
       id: 'we-fly',
       exerciseId: 'fly',
       name: 'Разводка гантелей',
-      muscle: 'Грудь',
+      muscle: 'Грудь', muscleGroupId: 'muscle-group-chest',
       equipment: 'Гантели',
       sets: [
         { id: 's7', weight: 12, reps: 15, done: false, previous: '12 × 15' },
