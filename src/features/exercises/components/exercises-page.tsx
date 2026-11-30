@@ -7,7 +7,6 @@ import {
   Plus,
   Tags,
   Trash2,
-  Trophy,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -267,9 +266,11 @@ export const ExercisesPage = () => {
     }
   }
 
-  const hintFor = (exercise: Exercise): string | undefined => {
+  const hintFor = (exercise: Exercise): string => {
     const hint = lastPerformances[exercise.id]
-    return hint ? `${hint.relative} · ${hint.topSet}` : undefined
+    return hint
+      ? `Последний раз: ${hint.relative} · ${hint.topSet}`
+      : 'Ещё не выполнял'
   }
 
   return (
@@ -414,12 +415,6 @@ export const ExercisesPage = () => {
                   {selected.muscle} · {selected.equipment}
                 </p>
               </div>
-              {selected.isRecord ? (
-                <Badge variant="accent" className="gap-1">
-                  <Trophy size={11} />
-                  Рекорд
-                </Badge>
-              ) : null}
             </div>
 
             <div className="grid grid-cols-2 gap-2">
