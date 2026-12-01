@@ -60,7 +60,7 @@ export const inspectTable = async (
       throw new Error(
         `Версия структуры таблицы ${String(
           data.schemaVersion,
-        )}, приложению нужна ${SCHEMA_VERSION}. Обнови код Apps Script и задеплой новую версию Web App.`,
+        )}, приложению нужна ${SCHEMA_VERSION}. Обнови Apps Script, выполни reset() и задеплой новую версию Web App.`,
       )
     }
     return { data, mode: totalRecords(data) > 0 ? 'pull' : 'init' }

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Check,
@@ -32,6 +31,7 @@ import {
   getWorkoutExercises,
   listExercises,
   listLastPerformances,
+  getLastWorkoutSummary,
   listMuscleGroups,
   startWorkout,
   updateSet,
@@ -45,9 +45,12 @@ import { runSync } from '@/lib/sync/engine'
 import type {
   Exercise,
   ExercisePerformanceHint,
+  LastWorkoutSummary,
   WorkoutExercise,
   WorkoutSet,
 } from '@/types'
+import { LastWorkoutCard } from './last-workout-card'
+import { StatPill } from './stat-pill'
 
 type RestState = {
   exerciseId: string
@@ -58,31 +61,6 @@ type RestState = {
 const EMPTY_EXERCISES: WorkoutExercise[] = []
 const EMPTY_PERFORMANCES: Record<string, ExercisePerformanceHint> = {}
 
-const StatPill = ({
-  icon,
-  value,
-  label,
-}: {
-  icon: ReactNode
-  value: string
-  label: string
-}) => {
-  return (
-    <div className="flex min-w-0 items-center gap-1.75 rounded-[11px] border border-border bg-card/85 px-2.25 py-1.75">
-      <span className="grid shrink-0 place-items-center text-primary">
-        {icon}
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <strong className="tabular truncate text-[12.5px] leading-tight font-bold">
-          {value}
-        </strong>
-        <span className="text-[8.5px] font-medium tracking-[0.06em] text-subtle uppercase">
-          {label}
-        </span>
-      </span>
-    </div>
-  )
-}
 
 const dateLabel = (iso: string): string => {
   const formatted = formatLongDate(iso)
@@ -99,10 +77,17 @@ const LoadingState = () => (
 export const WorkoutPage = () => {
   const data = useLiveQuery(async () => {
     const workout = await getActiveWorkout()
-    if (!workout) return { workout: null, exercises: [] as WorkoutExercise[] }
+    if (!workout) {
+      return {
+        workout: null,
+        exercises: [] as WorkoutExercise[],
+        lastWorkout: await getLastWorkoutSummary(),
+      }
+    }
     return {
       workout,
       exercises: await getWorkoutExercises(workout.id),
+      lastWorkout: null as LastWorkoutSummary | null,
     }
   }, [])
   const exercisesList = useLiveQuery(() => listExercises(), [], [])
@@ -141,6 +126,7 @@ export const WorkoutPage = () => {
 
   const exercises = data?.exercises ?? EMPTY_EXERCISES
   const workout = data?.workout ?? null
+  const lastWorkout = data?.lastWorkout ?? null
 
   const doneSets = exercises.reduce(
     (sum, exercise) => sum + exercise.sets.filter((set) => set.done).length,
@@ -172,7 +158,7 @@ export const WorkoutPage = () => {
       const matchesQuery =
         !search ||
         exercise.name.toLowerCase().includes(search) ||
-        exercise.equipment.toLowerCase().includes(search)
+        (exercise.comment ?? '').toLowerCase().includes(search)
       return matchesGroup && matchesQuery
     })
   }, [exercisesList, query, groupFilter])
@@ -288,7 +274,7 @@ export const WorkoutPage = () => {
         {data === undefined ? (
           <LoadingState />
         ) : !workout ? (
-          <div className="px-4 pt-2">
+          <div className="flex flex-col gap-2.5 px-4 pt-2 pb-6">
             <EmptyState
               icon={<Dumbbell size={20} />}
               title="Нет активной тренировки"
@@ -300,6 +286,9 @@ export const WorkoutPage = () => {
                 </Button>
               }
             />
+            {lastWorkout ? (
+              <LastWorkoutCard workout={lastWorkout} />
+            ) : null}
           </div>
         ) : (
           <div className="flex flex-col gap-2.5 px-4 pt-0.5 pb-6">

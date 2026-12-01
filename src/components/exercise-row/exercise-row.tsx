@@ -1,5 +1,6 @@
 import { Check, ChevronRight, Dumbbell } from 'lucide-react'
 import type { Exercise } from '@/types'
+import { exerciseLoadTypeLabel } from '@/lib/db/schema'
 import { cn } from '@/lib/utils'
 
 export type ExerciseRowProps = {
@@ -34,7 +35,7 @@ export const ExerciseRow = ({
           {exercise.name}
         </span>
         <span className="truncate text-[11px] text-subtle">
-          {exercise.muscle} · {exercise.equipment}
+          {exercise.muscle} · {exerciseLoadTypeLabel(exercise.loadType)}
         </span>
         {hint ? (
           <span className="truncate text-[10px] text-subtle/80">

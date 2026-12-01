@@ -1,5 +1,6 @@
 import { Check, Ellipsis, Plus, Timer } from 'lucide-react'
 import type { WorkoutExercise } from '@/types'
+import { exerciseLoadTypeLabel } from '@/lib/db/schema'
 import { formatClock } from '@/lib/format'
 import { IconButton } from '@/components/icon-button'
 import { Card } from '@/components/card'
@@ -55,8 +56,10 @@ export const ExerciseCard = ({
             {exercise.name}
           </h3>
           <p className="truncate text-[11px] text-subtle">
-            {exercise.muscle} · {exercise.equipment} · {doneCount}/
-            {exercise.sets.length}
+            {exercise.muscle} ·{' '}
+            {exerciseLoadTypeLabel(exercise.loadType)}
+            {exercise.comment ? ` · ${exercise.comment}` : ''} ·{' '}
+            {doneCount}/{exercise.sets.length}
           </p>
         </div>
         <IconButton

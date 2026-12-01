@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 export const APP_ID = 'gym-sport'
 
 export const muscleGroupNameSchema = z.string().min(1)
@@ -42,6 +42,18 @@ export const MUSCLE_GROUPS: MuscleGroup[] = DEFAULT_MUSCLE_GROUPS.map(
   (group) => group.name,
 )
 
+export const exerciseLoadTypeSchema = z.enum(['bodyweight', 'weighted'])
+export type ExerciseLoadType = z.infer<typeof exerciseLoadTypeSchema>
+
+export const EXERCISE_LOAD_TYPE_LABELS: Record<ExerciseLoadType, string> = {
+  bodyweight: 'Свой вес',
+  weighted: 'Дополнительный вес',
+}
+
+export const exerciseLoadTypeLabel = (
+  type: ExerciseLoadType,
+): string => EXERCISE_LOAD_TYPE_LABELS[type]
+
 export const trendSchema = z.enum(['up', 'down', 'flat'])
 export type Trend = z.infer<typeof trendSchema>
 
@@ -82,9 +94,8 @@ export const exerciseSchema = z.object({
   name: z.string().min(1),
   muscle: muscleGroupNameSchema,
   muscleGroupId: z.string().min(1),
-  equipment: z.string(),
-  defaultWeight: z.number().min(0),
-  defaultReps: z.number().int().min(0),
+  loadType: exerciseLoadTypeSchema,
+  comment: z.string().nullable().optional(),
   isRecord: z.boolean().nullable().optional(),
   delta: z.number().nullable().optional(),
   recent: z.boolean().nullable().optional(),
@@ -114,7 +125,6 @@ export const workoutExerciseRecordSchema = z
     exerciseId: z.string().min(1),
     name: z.string().min(1),
     muscle: muscleGroupNameSchema,
-    equipment: z.string(),
     position: z.number().int().min(0),
   })
   .extend(entityMetaSchema.shape)

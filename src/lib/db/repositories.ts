@@ -5,11 +5,13 @@ import {
 } from '@/lib/format'
 import type {
   Exercise,
-  ExerciseHistoryEntry,
+  ExerciseBestResult,
   ExercisePerformanceHint,
+  ExercisePerformanceHistory,
   ExerciseRecord,
   EntityRecord,
   LastExercisePerformance,
+  LastWorkoutSummary,
   MuscleGroupRecord,
   OutboxItem,
   SyncEntity,
@@ -58,17 +60,27 @@ const toSetView = (set: WorkoutSetRecord): WorkoutSet => ({
 const toExerciseView = (
   record: WorkoutExerciseRecord,
   sets: WorkoutSetRecord[],
-): WorkoutExercise => ({
-  id: record.id,
-  exerciseId: record.exerciseId,
-  name: record.name,
-  muscle: record.muscle,
-  equipment: record.equipment,
-  sets: sets
-    .filter((set) => set.deletedAt === null)
-    .sort((left, right) => left.position - right.position)
-    .map(toSetView),
-})
+  exercise?: ExerciseRecord,
+): WorkoutExercise => {
+  const activeSets = sets.filter((set) => set.deletedAt === null)
+  const loadType =
+    exercise?.loadType ??
+    (activeSets.some((set) => set.weight > 0)
+      ? 'weighted'
+      : 'bodyweight')
+
+  return {
+    id: record.id,
+    exerciseId: record.exerciseId,
+    name: record.name,
+    muscle: record.muscle,
+    loadType,
+    comment: exercise?.comment ?? undefined,
+    sets: activeSets
+      .sort((left, right) => left.position - right.position)
+      .map(toSetView),
+  }
+}
 
 export const listExercises = async (): Promise<Exercise[]> => {
   const records = await db.exercises
@@ -291,6 +303,36 @@ export const getActiveWorkout = async (): Promise<WorkoutRecord | null> => {
   return workout ?? null
 }
 
+export const getLastWorkoutSummary =
+  async (): Promise<LastWorkoutSummary | null> => {
+    const workouts = await db.workouts
+      .filter(
+        (record) =>
+          record.status === 'completed' && record.deletedAt === null,
+      )
+      .toArray()
+    const last = workouts.sort((left, right) =>
+      right.startedAt.localeCompare(left.startedAt),
+    )[0]
+    if (!last) return null
+
+    const [exercises, totals] = await Promise.all([
+      getWorkoutExercises(last.id),
+      getWorkoutVolume(last.id),
+    ])
+
+    return {
+      id: last.id,
+      title: last.title,
+      startedAt: last.startedAt,
+      relative: formatRelativeDate(last.startedAt),
+      durationSec: last.durationSec,
+      volumeKg: last.volumeKg,
+      doneSets: totals.doneSets,
+      exercises,
+    }
+  }
+
 export const startWorkout = async (
   title = 'Тренировка',
 ): Promise<WorkoutRecord> => {
@@ -328,10 +370,19 @@ export const getWorkoutExercises = async (
 
   if (records.length === 0) return []
 
-  const sets = await db.sets
-    .where('workoutExerciseId')
-    .anyOf(records.map((record) => record.id))
-    .toArray()
+  const [sets, exercises] = await Promise.all([
+    db.sets
+      .where('workoutExerciseId')
+      .anyOf(records.map((record) => record.id))
+      .toArray(),
+    db.exercises
+      .where('id')
+      .anyOf(records.map((record) => record.exerciseId))
+      .toArray(),
+  ])
+  const exerciseMap = new Map(
+    exercises.map((exercise) => [exercise.id, exercise]),
+  )
 
   return records
     .sort((left, right) => left.position - right.position)
@@ -339,6 +390,7 @@ export const getWorkoutExercises = async (
       toExerciseView(
         record,
         sets.filter((set) => set.workoutExerciseId === record.id),
+        exerciseMap.get(record.exerciseId),
       ),
     )
 }
@@ -435,27 +487,125 @@ export const getLastExercisePerformance = async (
 export const listLastPerformances = async (
   exerciseIds: string[],
 ): Promise<Record<string, ExercisePerformanceHint>> => {
-  const entries = await Promise.all(
-    exerciseIds.map(async (id) => ({
-      id,
-      performance: await getLastExercisePerformance(id),
-    })),
+  if (exerciseIds.length === 0) return {}
+
+  const [entries, exercises] = await Promise.all([
+    Promise.all(
+      exerciseIds.map(async (id) => ({
+        id,
+        performance: await getLastExercisePerformance(id),
+      })),
+    ),
+    db.exercises.where('id').anyOf(exerciseIds).toArray(),
+  ])
+  const exerciseMap = new Map(
+    exercises.map((exercise) => [exercise.id, exercise]),
   )
 
   const result: Record<string, ExercisePerformanceHint> = {}
   for (const entry of entries) {
     if (!entry.performance) continue
-    const top = [...entry.performance.sets].sort(
-      (left, right) => right.weight - left.weight,
+    const bodyweight =
+      exerciseMap.get(entry.id)?.loadType === 'bodyweight'
+    const top = [...entry.performance.sets].sort((left, right) =>
+      bodyweight
+        ? right.reps - left.reps || right.weight - left.weight
+        : right.weight - left.weight || right.reps - left.reps,
     )[0]
     if (!top) continue
     result[entry.id] = {
       relative: entry.performance.relative,
-      topSet: `${formatWeight(top.weight)} кг × ${top.reps}`,
+      topSet: bodyweight
+        ? `${top.reps} повторений`
+        : `${formatWeight(top.weight)} кг × ${top.reps}`,
     }
   }
 
   return result
+}
+
+export const getExercisePerformanceHistory = async (
+  exerciseId: string,
+): Promise<ExercisePerformanceHistory> => {
+  const [exercise, records] = await Promise.all([
+    db.exercises.get(exerciseId),
+    db.workoutExercises
+      .where('exerciseId')
+      .equals(exerciseId)
+      .toArray(),
+  ])
+  const metric: ExercisePerformanceHistory['metric'] =
+    exercise?.loadType === 'bodyweight' ? 'reps' : 'weight'
+  const active = records.filter((record) => record.deletedAt === null)
+  if (active.length === 0) {
+    return { metric, points: [] }
+  }
+
+  const workouts = await db.workouts
+    .where('id')
+    .anyOf(active.map((record) => record.workoutId))
+    .toArray()
+  const workoutMap = new Map(
+    workouts
+      .filter(
+        (workout) =>
+          workout.status === 'completed' && workout.deletedAt === null,
+      )
+      .map((workout) => [workout.id, workout]),
+  )
+
+  const byDate = new Map<
+    string,
+    { iso: string; weight: number; reps: number }
+  >()
+
+  for (const record of active) {
+    const workout = workoutMap.get(record.workoutId)
+    if (!workout) continue
+
+    const sets = await db.sets
+      .where('workoutExerciseId')
+      .equals(record.id)
+      .toArray()
+    const done = sets.filter(
+      (set) => set.deletedAt === null && set.done,
+    )
+    if (done.length === 0) continue
+
+    const bestWeight = [...done].sort(
+      (left, right) =>
+        right.weight - left.weight || right.reps - left.reps,
+    )[0]
+    const bestReps = [...done].sort(
+      (left, right) =>
+        right.reps - left.reps || right.weight - left.weight,
+    )[0]
+    if (!bestWeight || !bestReps) continue
+
+    const date = new Date(workout.startedAt)
+    const key = `${date.getFullYear()}-${String(
+      date.getMonth() + 1,
+    ).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const existing = byDate.get(key)
+
+    byDate.set(key, {
+      iso: workout.startedAt,
+      weight: Math.max(existing?.weight ?? 0, bestWeight.weight),
+      reps: Math.max(existing?.reps ?? 0, bestReps.reps),
+    })
+  }
+
+  const days = [...byDate.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([, day]) => day)
+
+  return {
+    metric,
+    points: days.map((day) => ({
+      label: formatShortDate(day.iso),
+      value: metric === 'weight' ? day.weight : day.reps,
+    })),
+  }
 }
 
 export const addExerciseToWorkout = async (
@@ -486,7 +636,6 @@ export const addExerciseToWorkout = async (
     exerciseId: exercise.id,
     name: exercise.name,
     muscle: exercise.muscle,
-    equipment: exercise.equipment,
     position,
     ...baseMeta(),
   }
@@ -497,8 +646,8 @@ export const addExerciseToWorkout = async (
       id: crypto.randomUUID(),
       workoutExerciseId: record.id,
       position: index,
-      weight: exercise.defaultWeight,
-      reps: exercise.defaultReps,
+      weight: previous?.weight ?? 0,
+      reps: previous?.reps ?? 10,
       done: false,
       previous: previous
         ? `${formatWeight(previous.weight)} кг × ${previous.reps}`
@@ -652,54 +801,82 @@ export const finishWorkout = async (
   return next
 }
 
-export const getExerciseHistory = async (
+export const getExerciseBestResult = async (
   exerciseId: string,
-  limit = 3,
-): Promise<ExerciseHistoryEntry[]> => {
-  const workoutExercises = await db.workoutExercises
-    .where('exerciseId')
-    .equals(exerciseId)
-    .toArray()
-  const active = workoutExercises.filter(
-    (record) => record.deletedAt === null,
-  )
-  if (active.length === 0) return []
+): Promise<ExerciseBestResult | null> => {
+  const [exercise, records] = await Promise.all([
+    db.exercises.get(exerciseId),
+    db.workoutExercises
+      .where('exerciseId')
+      .equals(exerciseId)
+      .toArray(),
+  ])
+  const active = records.filter((record) => record.deletedAt === null)
+  if (active.length === 0) return null
 
   const workouts = await db.workouts
     .where('id')
     .anyOf(active.map((record) => record.workoutId))
     .toArray()
-  const workoutMap = new Map(workouts.map((workout) => [workout.id, workout]))
+  const completed = workouts.filter(
+    (workout) =>
+      workout.status === 'completed' && workout.deletedAt === null,
+  )
+  if (completed.length === 0) return null
 
-  const entries: Array<ExerciseHistoryEntry & { weight: number }> = []
-  for (const record of active) {
-    const workout = workoutMap.get(record.workoutId)
-    if (!workout || workout.status !== 'completed') continue
+  const metric: ExerciseBestResult['metric'] =
+    exercise?.loadType === 'bodyweight' ? 'reps' : 'weight'
 
-    const sets = await db.sets
-      .where('workoutExerciseId')
-      .equals(record.id)
-      .toArray()
-    const best = sets
-      .filter((set) => set.deletedAt === null && set.done)
-      .sort((left, right) => right.weight - left.weight)[0]
-    if (!best) continue
+  let best:
+    | {
+        weight: number
+        reps: number
+        startedAt: string
+      }
+    | null = null
 
-    entries.push({
-      date: formatShortDate(workout.startedAt),
-      value: `${formatWeight(best.weight)} кг × ${best.reps}`,
-      tone: 'neutral',
-      weight: best.weight,
-    })
+  for (const workout of completed) {
+    const candidates = active.filter(
+      (record) => record.workoutId === workout.id,
+    )
+
+    for (const record of candidates) {
+      const sets = await db.sets
+        .where('workoutExerciseId')
+        .equals(record.id)
+        .toArray()
+
+      for (const set of sets) {
+        if (set.deletedAt !== null || !set.done) continue
+
+        const better =
+          !best ||
+          (metric === 'weight'
+            ? set.weight > best.weight ||
+              (set.weight === best.weight && set.reps > best.reps)
+            : set.reps > best.reps ||
+              (set.reps === best.reps && set.weight > best.weight))
+
+        if (better) {
+          best = {
+            weight: set.weight,
+            reps: set.reps,
+            startedAt: workout.startedAt,
+          }
+        }
+      }
+    }
   }
 
-  entries.sort((left, right) => right.weight - left.weight)
-  const bestWeight = entries[0]?.weight ?? 0
-  return entries.slice(0, limit).map((entry) => ({
-    date: entry.date,
-    value: entry.value,
-    tone: entry.weight === bestWeight ? 'accent' : 'neutral',
-  }))
+  if (!best) return null
+
+  return {
+    metric,
+    weight: best.weight,
+    reps: best.reps,
+    date: best.startedAt,
+    relative: formatRelativeDate(best.startedAt),
+  }
 }
 
 export const getMeta = async <T>(key: string): Promise<T | undefined> => {

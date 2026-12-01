@@ -5,7 +5,7 @@
  */
 
 var APP_ID = 'gym-sport';
-var SCHEMA_VERSION = 2;
+var SCHEMA_VERSION = 3;
 var TOKEN_PROPERTY = 'SYNC_TOKEN';
 
 var TABLES = {
@@ -24,9 +24,8 @@ var TABLES = {
     'name',
     'muscle',
     'muscleGroupId',
-    'equipment',
-    'defaultWeight',
-    'defaultReps',
+    'loadType',
+    'comment',
     'isRecord',
     'delta',
     'recent',
@@ -54,7 +53,6 @@ var TABLES = {
     'exerciseId',
     'name',
     'muscle',
-    'equipment',
     'position',
     'createdAt',
     'updatedAt',
@@ -83,6 +81,20 @@ var CHANGE_KEYS = {
   WorkoutExercises: 'workoutExercises',
   Sets: 'sets',
 };
+
+function reset() {
+  var spreadsheet = getSpreadsheet_();
+  Object.keys(TABLES).forEach(function (name) {
+    var sheet = spreadsheet.getSheetByName(name);
+    if (sheet) spreadsheet.deleteSheet(sheet);
+  });
+
+  initSheets_();
+
+  Logger.log(
+    'Все листы GYM удалены и созданы заново. Теперь задеплой новую версию Web App.',
+  );
+}
 
 function setup() {
   var props = PropertiesService.getScriptProperties();

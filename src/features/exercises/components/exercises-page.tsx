@@ -20,7 +20,6 @@ import {
   IconButton,
   Input,
   Label,
-  NumberStepper,
   PageHeader,
   SearchField,
   SectionHead,
@@ -31,7 +30,8 @@ import {
   createMuscleGroup,
   deleteMuscleGroup,
   getActiveWorkout,
-  getExerciseHistory,
+  getExerciseBestResult,
+  getExercisePerformanceHistory,
   getLastExercisePerformance,
   listExercises,
   listLastPerformances,
@@ -39,8 +39,11 @@ import {
   listRecentExerciseIds,
   renameMuscleGroup,
 } from '@/lib/db/repositories'
-import { UNGROUPED_GROUP_ID } from '@/lib/db/schema'
-import { formatWeight } from '@/lib/format'
+import {
+  UNGROUPED_GROUP_ID,
+  exerciseLoadTypeLabel,
+} from '@/lib/db/schema'
+import { formatShortDate, formatWeight } from '@/lib/format'
 import type {
   Exercise,
   ExercisePerformanceHint,
@@ -50,15 +53,15 @@ import {
   exerciseFormSchema,
   type ExerciseForm,
 } from '../schemas/exercise-form'
+import { ExerciseHistoryChart } from './exercise-history-chart'
 
 const EMPTY_PERFORMANCES: Record<string, ExercisePerformanceHint> = {}
 
 const DEFAULT_FORM: ExerciseForm = {
   name: '',
-  muscleGroupId: '',
-  equipment: 'Штанга',
-  defaultWeight: 20,
-  defaultReps: 10,
+  muscleGroupId: UNGROUPED_GROUP_ID,
+  loadType: 'weighted',
+  comment: '',
 }
 
 const groupLabel = (count: number): string => {
@@ -95,18 +98,26 @@ export const ExercisesPage = () => {
   const [groupError, setGroupError] = useState<string | null>(null)
 
   const selected = exercises.find((exercise) => exercise.id === selectedId)
-  const history = useLiveQuery(
+  const bestResult = useLiveQuery(
     () =>
       selectedId
-        ? getExerciseHistory(selectedId)
-        : Promise.resolve([]),
+        ? getExerciseBestResult(selectedId)
+        : Promise.resolve(null),
     [selectedId],
-    [],
+    null,
   )
   const lastPerformance = useLiveQuery(
     () =>
       selectedId
         ? getLastExercisePerformance(selectedId)
+        : Promise.resolve(null),
+    [selectedId],
+    null,
+  )
+  const performanceHistory = useLiveQuery(
+    () =>
+      selectedId
+        ? getExercisePerformanceHistory(selectedId)
         : Promise.resolve(null),
     [selectedId],
     null,
@@ -129,8 +140,11 @@ export const ExercisesPage = () => {
       const matchesQuery =
         !search ||
         exercise.name.toLowerCase().includes(search) ||
-        exercise.equipment.toLowerCase().includes(search) ||
-        exercise.muscle.toLowerCase().includes(search)
+        (exercise.comment ?? '').toLowerCase().includes(search) ||
+        exercise.muscle.toLowerCase().includes(search) ||
+        exerciseLoadTypeLabel(exercise.loadType)
+          .toLowerCase()
+          .includes(search)
       return matchesGroup && matchesQuery
     })
   }, [exercises, query, groupFilter])
@@ -153,9 +167,13 @@ export const ExercisesPage = () => {
   }
 
   const openCreate = () => {
+    const ungrouped = groups.find(
+      (group) => group.id === UNGROUPED_GROUP_ID,
+    )
     setForm({
       ...DEFAULT_FORM,
-      muscleGroupId: groups[0]?.id ?? '',
+      muscleGroupId:
+        ungrouped?.id ?? groups[0]?.id ?? UNGROUPED_GROUP_ID,
     })
     setFormError(null)
     setCreateOpen(true)
@@ -182,9 +200,8 @@ export const ExercisesPage = () => {
         name: parsed.data.name,
         muscle: group.name,
         muscleGroupId: group.id,
-        equipment: parsed.data.equipment,
-        defaultWeight: parsed.data.defaultWeight,
-        defaultReps: parsed.data.defaultReps,
+        loadType: parsed.data.loadType,
+        comment: parsed.data.comment?.trim() || null,
       })
       setCreateOpen(false)
       toast.success('Упражнение добавлено', {
@@ -412,29 +429,14 @@ export const ExercisesPage = () => {
                   {selected.name}
                 </h3>
                 <p className="mt-0.5 text-[11.5px] text-subtle">
-                  {selected.muscle} · {selected.equipment}
+                  {selected.muscle} ·{' '}
+                  {exerciseLoadTypeLabel(selected.loadType)}
                 </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex flex-col gap-0.75 rounded-[14px] border border-border bg-secondary px-3 py-2.75">
-                <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
-                  Рабочий вес
-                </span>
-                <span className="tabular text-sm font-semibold">
-                  {selected.defaultWeight > 0
-                    ? `${formatWeight(selected.defaultWeight)} кг`
-                    : 'Свой вес'}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.75 rounded-[14px] border border-border bg-secondary px-3 py-2.75">
-                <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
-                  Повторений
-                </span>
-                <span className="tabular text-sm font-semibold">
-                  × {selected.defaultReps}
-                </span>
+                {selected.comment ? (
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                    {selected.comment}
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -460,7 +462,9 @@ export const ExercisesPage = () => {
                         {index + 1}
                       </span>
                       <span className="tabular flex-1 text-[12.5px] font-semibold">
-                        {formatWeight(set.weight)} кг × {set.reps}
+                        {selected.loadType === 'bodyweight'
+                          ? `${set.reps} повторений`
+                          : `${formatWeight(set.weight)} кг × ${set.reps}`}
                       </span>
                       {set.done ? (
                         <Check
@@ -482,35 +486,36 @@ export const ExercisesPage = () => {
             <Card className="gap-0 overflow-hidden p-0">
               <div className="px-3.5 pt-3 pb-2.5">
                 <SectionHead
-                  title="Лучшие результаты"
-                  subtitle="Из истории тренировок"
+                  title="Лучший результат"
+                  subtitle={
+                    bestResult
+                      ? bestResult.relative
+                      : 'Пока нет результата'
+                  }
                 />
               </div>
-              <div className="divide-y divide-border">
-                {history.length > 0 ? (
-                  history.map((entry) => (
-                    <div
-                      key={`${entry.date}-${entry.value}`}
-                      className="flex items-center gap-2.5 px-3.5 py-2.5"
-                    >
-                      <span className="tabular w-12 shrink-0 text-[11px] text-subtle">
-                        {entry.date}
-                      </span>
-                      <span className="tabular flex-1 text-[12.5px] font-semibold">
-                        {entry.value}
-                      </span>
-                      {entry.tone === 'accent' ? (
-                        <Badge variant="accent">Лучший</Badge>
-                      ) : null}
-                    </div>
-                  ))
-                ) : (
-                  <p className="px-3.5 py-3 text-[11.5px] text-subtle">
-                    Пока нет выполненных подходов с этим упражнением.
-                  </p>
-                )}
-              </div>
+              {bestResult ? (
+                <div className="flex items-center gap-2.5 px-3.5 pb-3">
+                  <span className="tabular text-[17px] font-bold tracking-[-0.02em]">
+                    {bestResult.metric === 'weight'
+                      ? `${formatWeight(bestResult.weight)} кг × ${bestResult.reps}`
+                      : `${bestResult.reps} повторений`}
+                  </span>
+                  <span className="ml-auto text-[10.5px] text-subtle">
+                    {formatShortDate(bestResult.date)}
+                  </span>
+                </div>
+              ) : (
+                <p className="px-3.5 pb-3 text-[11.5px] text-subtle">
+                  Заверши тренировку с этим упражнением, чтобы увидеть
+                  лучший результат.
+                </p>
+              )}
             </Card>
+
+            {performanceHistory ? (
+              <ExerciseHistoryChart history={performanceHistory} />
+            ) : null}
 
             <Button
               className="w-full"
@@ -540,14 +545,36 @@ export const ExercisesPage = () => {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="exercise-equipment">Инвентарь</Label>
+          <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+            Тип нагрузки
+          </span>
+          <div className="flex gap-1.5">
+            <Chip
+              selected={form.loadType === 'bodyweight'}
+              onClick={() => updateForm('loadType', 'bodyweight')}
+            >
+              Свой вес
+            </Chip>
+            <Chip
+              selected={form.loadType === 'weighted'}
+              onClick={() => updateForm('loadType', 'weighted')}
+            >
+              Дополнительный вес
+            </Chip>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="exercise-comment">
+            Комментарий <span className="text-subtle">— необязательно</span>
+          </Label>
           <Input
-            id="exercise-equipment"
-            value={form.equipment}
+            id="exercise-comment"
+            value={form.comment ?? ''}
             onChange={(event) =>
-              updateForm('equipment', event.target.value)
+              updateForm('comment', event.target.value)
             }
-            placeholder="Штанга, гантели, блок…"
+            placeholder="Например, наклонная скамья"
           />
         </div>
 
@@ -580,36 +607,6 @@ export const ExercisesPage = () => {
               Создать группу
             </Button>
           )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
-              Вес, кг
-            </span>
-            <NumberStepper
-              value={form.defaultWeight}
-              onChange={(value) => updateForm('defaultWeight', value)}
-              step={2.5}
-              max={500}
-              format={formatWeight}
-              unit="кг"
-              label="вес"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
-              Повторы
-            </span>
-            <NumberStepper
-              value={form.defaultReps}
-              onChange={(value) => updateForm('defaultReps', value)}
-              min={1}
-              max={200}
-              unit="раз"
-              label="повторы"
-            />
-          </div>
         </div>
 
         {formError ? (

@@ -1,7 +1,12 @@
-import type { MuscleGroup, Trend } from '@/lib/db/schema'
+import type {
+  ExerciseLoadType,
+  MuscleGroup,
+  Trend,
+} from '@/lib/db/schema'
 
 export type {
   Exercise,
+  ExerciseLoadType,
   ExerciseRecord,
   EntityMeta,
   EntityRecord,
@@ -44,6 +49,30 @@ export type ExercisePerformanceHint = {
   topSet: string
 }
 
+export type ExercisePerformanceHistory = {
+  metric: 'weight' | 'reps'
+  points: ChartPoint[]
+}
+
+export type ExerciseBestResult = {
+  metric: 'weight' | 'reps'
+  weight: number
+  reps: number
+  date: string
+  relative: string
+}
+
+export type LastWorkoutSummary = {
+  id: string
+  title: string
+  startedAt: string
+  relative: string
+  durationSec: number
+  volumeKg: number
+  doneSets: number
+  exercises: WorkoutExercise[]
+}
+
 export type MuscleSlice = {
   label: string
   value: number
@@ -74,8 +103,8 @@ export type WorkoutExercise = {
   exerciseId: string
   name: string
   muscle: MuscleGroup
-  muscleGroupId?: string
-  equipment: string
+  loadType: ExerciseLoadType
+  comment?: string
   sets: WorkoutSet[]
 }
 

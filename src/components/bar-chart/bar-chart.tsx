@@ -1,5 +1,12 @@
-import type { CSSProperties } from 'react'
+import { useMemo } from 'react'
+import type { ChartData, ChartOptions, TooltipItem } from '@/lib/chartjs'
 import type { ChartPoint } from '@/types'
+import {
+  Chart,
+  CHART_MUTED,
+  CHART_PRIMARY,
+  chartFont,
+} from '@/components/chart'
 import { cn } from '@/lib/utils'
 
 export type BarChartProps = {
@@ -17,67 +24,109 @@ export const BarChart = ({
   highlight,
   className,
 }: BarChartProps) => {
-  const max = Math.max(...data.map((point) => point.value), 0.0001)
   const activeIndex = highlight ?? data.length - 1
-  const dense = data.length > 8
+  const activeValue = data[activeIndex]?.value ?? 0
+  const maxValue = Math.max(...data.map((point) => point.value), 0.0001)
+
+  const chartData = useMemo<ChartData<'bar'>>(
+    () => ({
+      labels: data.map((point) => point.label),
+      datasets: [
+        {
+          data: data.map((point) => point.value),
+          backgroundColor: data.map((point, index) =>
+            index === activeIndex && point.value > 0
+              ? CHART_PRIMARY
+              : '#262a31',
+          ),
+          hoverBackgroundColor: data.map((_, index) =>
+            index === activeIndex ? CHART_PRIMARY : '#30343c',
+          ),
+          borderRadius: 6,
+          borderSkipped: false,
+          minBarLength: 3,
+          maxBarThickness: 26,
+          barPercentage: 0.72,
+          categoryPercentage: 0.85,
+        },
+      ],
+    }),
+    [data, activeIndex],
+  )
+
+  const options = useMemo<ChartOptions<'bar'>>(
+    () => ({
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 250 },
+      layout: { padding: { top: 22, right: 0, left: 0, bottom: 0 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#14161a',
+          borderColor: '#262a31',
+          borderWidth: 1,
+          cornerRadius: 8,
+          padding: 8,
+          titleColor: '#f5f7fa',
+          bodyColor: CHART_MUTED,
+          displayColors: false,
+          titleFont: { family: chartFont.family, size: 10, weight: 600 },
+          bodyFont: { family: chartFont.family, size: 11 },
+          callbacks: {
+            label: (context: TooltipItem<'bar'>) => {
+              const value = Number(context.parsed.y)
+              return format ? format(value) : String(value)
+            },
+          },
+        },
+        gymLabels: {
+          labels:
+            activeValue > 0
+              ? [
+                  {
+                    datasetIndex: 0,
+                    index: activeIndex,
+                    text: format
+                      ? format(activeValue)
+                      : String(activeValue),
+                    color: CHART_PRIMARY,
+                    offsetY: -8,
+                    align: 'center',
+                  },
+                ]
+              : [],
+        },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          border: { display: false },
+          ticks: {
+            color: CHART_MUTED,
+            font: { family: chartFont.family, size: 9.5 },
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 12,
+          },
+        },
+        y: {
+          display: false,
+          beginAtZero: true,
+          suggestedMax: maxValue * 1.15,
+        },
+      },
+    }),
+    [format, maxValue, activeIndex, activeValue],
+  )
 
   return (
-    <div
-      className={cn('flex w-full items-end gap-1.5 pt-5', className)}
-      style={{ height }}
-    >
-      {data.map((point, index) => {
-        const heightPercent =
-          point.value === 0 ? 0 : Math.max(5, (point.value / max) * 100)
-        const active = index === activeIndex && point.value > 0
-        return (
-          <div
-            key={`${point.label}-${index}`}
-            className={cn(
-              'flex h-full min-w-0 flex-1 flex-col gap-1.75',
-              dense && 'gap-1',
-            )}
-          >
-            <div className="relative flex min-h-0 flex-1 items-end justify-center">
-              {active ? (
-                <span
-                  className="tabular absolute left-1/2 -translate-x-1/2 text-[10px] font-bold tracking-[-0.01em] whitespace-nowrap text-primary"
-                  style={
-                    {
-                      bottom: `calc(${heightPercent}% + 5px)`,
-                    } as CSSProperties
-                  }
-                >
-                  {format ? format(point.value) : point.value}
-                </span>
-              ) : null}
-              <div
-                title={format ? format(point.value) : String(point.value)}
-                className={cn(
-                  'w-full max-w-[26px] rounded-t-[6px] rounded-b-[3px] bg-surface-3 transition-[height] duration-300',
-                  active &&
-                    'bg-linear-to-b from-primary to-[#b4dd2c] shadow-[0_0_16px_rgba(215,255,62,0.22)]',
-                  point.value === 0 && 'max-w-3.5 bg-white/7',
-                )}
-                style={
-                  {
-                    height: `${heightPercent}%`,
-                    minHeight: 3,
-                  } as CSSProperties
-                }
-              />
-            </div>
-            <span
-              className={cn(
-                'truncate text-center text-[9.5px] font-medium text-subtle',
-                dense && 'text-[8.5px] tracking-[-0.02em]',
-              )}
-            >
-              {point.label}
-            </span>
-          </div>
-        )
-      })}
-    </div>
+    <Chart
+      type="bar"
+      data={chartData}
+      options={options}
+      height={height}
+      className={cn(className)}
+    />
   )
-};
+}
