@@ -452,10 +452,9 @@ export const DesignPage = () => {
             <div className="grid grid-cols-3 gap-1.75">
               <StatTile label="Тренировок" value="16" delta="+3" trend="up" />
               <StatTile
-                label="Тоннаж"
-                value="98,4"
-                unit="т"
-                delta="+7%"
+                label="Подходы"
+                value="62"
+                delta="+8%"
                 trend="up"
               />
               <StatTile
@@ -569,15 +568,13 @@ export const DesignPage = () => {
           <KitSection index="08" title="Графики" hint="SVG без зависимостей">
             <Card className="gap-2.5">
               <p className="text-xs font-semibold text-muted-foreground">
-                Тоннаж по неделям
+                Тренировки по неделям
               </p>
               <BarChart
                 data={PERIOD_STATS.month.bars}
                 height={132}
                 highlight={3}
-                format={(value) =>
-                  `${value.toFixed(1).replace('.', ',')} т`
-                }
+                format={(value) => String(Math.round(value))}
               />
             </Card>
             <Card className="gap-2.5">

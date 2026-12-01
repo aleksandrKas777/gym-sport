@@ -68,9 +68,34 @@ export type LastWorkoutSummary = {
   startedAt: string
   relative: string
   durationSec: number
-  volumeKg: number
   doneSets: number
   exercises: WorkoutExercise[]
+}
+
+export type WorkoutHistoryItem = {
+  id: string
+  title: string
+  startedAt: string
+  relative: string
+  durationSec: number
+  exerciseCount: number
+  doneSets: number
+}
+
+export type WorkoutDetails = {
+  id: string
+  title: string
+  startedAt: string
+  relative: string
+  durationSec: number
+  exercises: WorkoutExercise[]
+  doneSets: number
+  totalSets: number
+}
+
+export type WorkoutCalendarDay = {
+  dateKey: string
+  count: number
 }
 
 export type MuscleSlice = {
@@ -114,6 +139,5 @@ export type WorkoutSession = {
   title: string
   date: string
   duration: string
-  volume: number
   exercises: WorkoutExercise[]
 }

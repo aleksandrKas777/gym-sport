@@ -14,7 +14,7 @@ export type SetRowProps = {
 
 export const SetRow = ({ index, set, onToggle, onChange }: SetRowProps) => {
   return (
-    <div className="grid grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_40px] items-center gap-2">
+    <div className="grid grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2">
       <span
         className={cn(
           'tabular text-center text-[11.5px] font-semibold text-subtle',
@@ -52,7 +52,7 @@ export const SetRow = ({ index, set, onToggle, onChange }: SetRowProps) => {
         variant={set.done ? 'default' : 'secondary'}
         onClick={onToggle}
         className={cn(
-          'h-[38px] w-10 rounded-[10px] shadow-none',
+          'size-11 rounded-[12px] shadow-none',
           set.done
             ? 'border-primary bg-primary text-primary-foreground'
             : 'border-border bg-secondary text-transparent hover:border-primary/35 hover:bg-secondary hover:text-primary/35',

@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   Input,
   Label,
   PageHeader,
@@ -33,6 +34,7 @@ import { getConnectedAt, getSyncConfig } from '@/lib/sync/config'
 import { runSync } from '@/lib/sync/engine'
 import { connectionFormSchema } from '@/lib/sync/form'
 import { useSyncStore } from '@/stores/useSyncStore'
+import { ImportCard } from './import-card'
 
 const formatDateTime = (iso: string | null | undefined): string => {
   if (!iso) return 'ещё не было'
@@ -42,6 +44,14 @@ const formatDateTime = (iso: string | null | undefined): string => {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(iso))
+}
+
+type PendingAction = {
+  title: string
+  description: string
+  confirmLabel: string
+  tone?: 'default' | 'danger'
+  action: () => void | Promise<void>
 }
 
 export const SettingsPage = () => {
@@ -57,21 +67,30 @@ export const SettingsPage = () => {
   const [check, setCheck] = useState<ConnectionCheck | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [pendingAction, setPendingAction] =
+    useState<PendingAction | null>(null)
 
   const startEditing = () => {
-    if (
-      config &&
-      !window.confirm(
-        'При подключении другой таблицы локальные данные будут заменены её содержимым. Продолжить?',
-      )
-    ) {
+    const openEditor = () => {
+      setEndpoint(config?.endpoint ?? '')
+      setToken('')
+      setCheck(null)
+      setError(null)
+      setEditing(true)
+    }
+
+    if (!config) {
+      openEditor()
       return
     }
-    setEndpoint(config?.endpoint ?? '')
-    setToken('')
-    setCheck(null)
-    setError(null)
-    setEditing(true)
+
+    setPendingAction({
+      title: 'Сменить таблицу?',
+      description:
+        'При подключении другой таблицы локальные данные будут заменены её содержимым.',
+      confirmLabel: 'Продолжить',
+      action: openEditor,
+    })
   }
 
   const handleCheck = async () => {
@@ -140,27 +159,36 @@ export const SettingsPage = () => {
     }
   }
 
-  const handleDisconnect = async () => {
-    if (!window.confirm('Отключить таблицу? Локальные данные останутся.')) {
-      return
-    }
-    await disconnectSync()
-    toast.success('Синхронизация отключена')
-    setEditing(false)
+  const handleDisconnect = () => {
+    setPendingAction({
+      title: 'Отключить синхронизацию?',
+      description: 'Локальные данные останутся на этом устройстве.',
+      confirmLabel: 'Отключить',
+      tone: 'danger',
+      action: async () => {
+        await disconnectSync()
+        toast.success('Синхронизация отключена')
+        setEditing(false)
+      },
+    })
   }
 
-  const handleReset = async () => {
-    if (
-      !window.confirm(
-        'Удалить локальные данные? Таблица и её содержимое останутся без изменений.',
-      )
-    ) {
-      return
-    }
-    setBusy(true)
-    await resetLocalData()
-    setBusy(false)
-    toast.success('Локальные данные очищены')
+  const handleReset = () => {
+    setPendingAction({
+      title: 'Удалить локальные данные?',
+      description: 'Таблица и её содержимое останутся без изменений.',
+      confirmLabel: 'Удалить',
+      tone: 'danger',
+      action: async () => {
+        setBusy(true)
+        try {
+          await resetLocalData()
+          toast.success('Локальные данные очищены')
+        } finally {
+          setBusy(false)
+        }
+      },
+    })
   }
 
   return (
@@ -356,6 +384,8 @@ export const SettingsPage = () => {
             </Card>
           ) : null}
 
+          <ImportCard />
+
           <Card className="gap-3">
             <SectionHead
               title="Данные"
@@ -387,6 +417,20 @@ export const SettingsPage = () => {
           </p>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingAction(null)
+        }}
+        title={pendingAction?.title ?? ''}
+        description={pendingAction?.description}
+        confirmLabel={pendingAction?.confirmLabel}
+        tone={pendingAction?.tone}
+        onConfirm={async () => {
+          await pendingAction?.action()
+        }}
+      />
     </div>
   )
 }

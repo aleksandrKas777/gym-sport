@@ -1,25 +1,27 @@
 import { useEffect } from 'react'
-import { runSync } from '@/lib/sync/engine'
+import { AUTO_SYNC_INTERVAL_MS, autoSync } from '@/lib/sync/auto'
 
 /**
  * Синхронизация по событиям: старт, возврат сети, возврат на вкладку
- * и периодически, пока приложение открыто.
+ * и периодический опрос раз в 5 минут, пока приложение открыто.
  */
 export const useSyncTriggers = (enabled: boolean): void => {
   useEffect(() => {
     if (!enabled) return
 
-    void runSync()
+    void autoSync()
 
     const handleOnline = () => {
-      void runSync()
+      void autoSync({ force: true })
     }
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') void runSync()
+      if (document.visibilityState === 'visible') void autoSync()
     }
     const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void runSync()
-    }, 60_000)
+      if (document.visibilityState === 'visible') {
+        void autoSync({ force: true })
+      }
+    }, AUTO_SYNC_INTERVAL_MS)
 
     window.addEventListener('online', handleOnline)
     document.addEventListener('visibilitychange', handleVisibility)

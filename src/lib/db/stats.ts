@@ -1,8 +1,5 @@
-import { formatShortDate, formatWeight } from '@/lib/format'
 import type {
   ChartPoint,
-  MuscleGroup,
-  MuscleSlice,
   Period,
   PeriodStat,
   WorkoutRecord,
@@ -12,7 +9,7 @@ import { db } from './db'
 
 type Totals = {
   count: number
-  volumeKg: number
+  sets: number
   durationSec: number
 }
 
@@ -21,7 +18,6 @@ type WorkoutBundle = {
   exercises: Array<{
     id: string
     name: string
-    muscle: MuscleGroup
     sets: WorkoutSetRecord[]
   }>
 }
@@ -31,43 +27,7 @@ export type StatsData = {
   bars: ChartPoint[]
   barTitle: string
   barsCaption: string
-  dense: boolean
-  bench: ChartPoint[]
-  benchDelta: number
-  benchBest: string
-  bench1RM: string
-  muscleSplit: MuscleSlice[]
-  muscleCenter: string
-  heatmap: number[][]
   hasData: boolean
-}
-
-const MUSCLE_COLORS: Record<string, string> = {
-  Грудь: '#d7ff3e',
-  Спина: '#60a5fa',
-  Ноги: '#a78bfa',
-  Плечи: '#fbbf24',
-  Руки: '#ff5a5f',
-  Пресс: '#34d399',
-  'Без группы': '#9aa1ac',
-}
-
-const EXTRA_GROUP_COLORS = [
-  '#f472b6',
-  '#22d3ee',
-  '#fb923c',
-  '#c084fc',
-  '#4ade80',
-  '#facc15',
-  '#38bdf8',
-]
-
-const colorForMuscle = (label: string): string => {
-  const preset = MUSCLE_COLORS[label]
-  if (preset) return preset
-  let hash = 0
-  for (const char of label) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return EXTRA_GROUP_COLORS[hash % EXTRA_GROUP_COLORS.length]
 }
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
@@ -136,12 +96,6 @@ const rangeFor = (
   return { from, to, previousFrom, previousTo: from }
 }
 
-const dateKey = (date: Date): string => {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
 const loadWorkouts = async (
   from: Date,
   to: Date,
@@ -185,7 +139,6 @@ const loadBundles = async (
       .map((record) => ({
         id: record.id,
         name: record.name,
-        muscle: record.muscle,
         sets: activeSets.filter(
           (set) => set.workoutExerciseId === record.id,
         ),
@@ -193,14 +146,21 @@ const loadBundles = async (
   }))
 }
 
-const computeTotals = (workouts: WorkoutRecord[]): Totals => ({
-  count: workouts.length,
-  volumeKg: workouts.reduce(
-    (sum, workout) => sum + workout.volumeKg,
+const computeTotals = (bundles: WorkoutBundle[]): Totals => ({
+  count: bundles.length,
+  sets: bundles.reduce(
+    (sum, bundle) =>
+      sum +
+      bundle.exercises.reduce(
+        (exerciseSum, exercise) =>
+          exerciseSum +
+          exercise.sets.filter((set) => set.done).length,
+        0,
+      ),
     0,
   ),
-  durationSec: workouts.reduce(
-    (sum, workout) => sum + workout.durationSec,
+  durationSec: bundles.reduce(
+    (sum, bundle) => sum + bundle.workout.durationSec,
     0,
   ),
 })
@@ -227,7 +187,7 @@ const buildTiles = (
   previous: Totals,
 ): PeriodStat[] => {
   const countDelta = delta(current.count, previous.count)
-  const volumeDelta = delta(current.volumeKg, previous.volumeKg)
+  const setsDelta = delta(current.sets, previous.sets)
   const durationDelta = delta(current.durationSec, previous.durationSec)
 
   return [
@@ -239,43 +199,38 @@ const buildTiles = (
       trend: countDelta.trend,
     },
     {
-      id: 'volume',
-      label: 'Тоннаж',
-      value: formatWeight(current.volumeKg / 1000),
-      unit: 'т',
-      delta: volumeDelta.text,
-      trend: volumeDelta.trend,
+      id: 'sets',
+      label: 'Подходы',
+      value: String(current.sets),
+      delta: setsDelta.text,
+      trend: setsDelta.trend,
     },
     {
       id: 'duration',
       label: 'Время',
-      value: `${Math.floor(current.durationSec / 3600)}:${String(
-        Math.floor((current.durationSec % 3600) / 60),
-      ).padStart(2, '0')}`,
-      unit: 'ч',
+      value:
+        current.durationSec > 0
+          ? `${Math.floor(current.durationSec / 3600)}:${String(
+              Math.floor((current.durationSec % 3600) / 60),
+            ).padStart(2, '0')}`
+          : '—',
+      unit: current.durationSec > 0 ? 'ч' : undefined,
       delta: durationDelta.text,
       trend: durationDelta.trend,
     },
   ]
 }
 
-const buildWeekBars = (workouts: WorkoutRecord[], from: Date): ChartPoint[] => {
+const buildWeekBars = (workouts: WorkoutRecord[]): ChartPoint[] => {
   const values = WEEKDAYS.map((label) => ({ label, value: 0 }))
   for (const workout of workouts) {
     const index = (new Date(workout.startedAt).getDay() + 6) % 7
-    values[index].value += workout.volumeKg / 1000
+    values[index].value += 1
   }
-  void from
-  return values.map((point) => ({
-    ...point,
-    value: Math.round(point.value * 10) / 10,
-  }))
+  return values
 }
 
-const buildMonthBars = (
-  workouts: WorkoutRecord[],
-  from: Date,
-): ChartPoint[] => {
+const buildMonthBars = (workouts: WorkoutRecord[]): ChartPoint[] => {
   const weeks = 5
   const values = Array.from({ length: weeks }, (_, index) => ({
     label: `${index + 1} нед`,
@@ -287,159 +242,43 @@ const buildMonthBars = (
       weeks - 1,
       Math.floor((date.getDate() - 1) / 7),
     )
-    values[week].value += workout.volumeKg / 1000
+    values[week].value += 1
   }
-  void from
-  return values.map((point) => ({
-    ...point,
-    value: Math.round(point.value * 10) / 10,
-  }))
+  return values
 }
 
 const buildYearBars = (workouts: WorkoutRecord[]): ChartPoint[] => {
   const values = MONTHS.map((label) => ({ label, value: 0 }))
   for (const workout of workouts) {
     const month = new Date(workout.startedAt).getMonth()
-    values[month].value += workout.volumeKg / 1000
+    values[month].value += 1
   }
-  return values.map((point) => ({
-    ...point,
-    value: Math.round(point.value),
-  }))
+  return values
 }
 
 const buildBars = (
   period: Period,
   workouts: WorkoutRecord[],
-  from: Date,
 ): { bars: ChartPoint[]; title: string; caption: string } => {
   if (period === 'week') {
     return {
-      bars: buildWeekBars(workouts, from),
-      title: 'Тоннаж по дням',
-      caption: 'Сумма за каждый день с тренировкой',
+      bars: buildWeekBars(workouts),
+      title: 'Тренировки по дням',
+      caption: 'Количество за каждый день',
     }
   }
   if (period === 'month') {
     return {
-      bars: buildMonthBars(workouts, from),
-      title: 'Тоннаж по неделям',
-      caption: 'Сумма за каждую неделю месяца',
+      bars: buildMonthBars(workouts),
+      title: 'Тренировки по неделям',
+      caption: 'Количество за каждую неделю месяца',
     }
   }
   return {
     bars: buildYearBars(workouts),
-    title: 'Тоннаж по месяцам',
-    caption: 'Сумма за каждый месяц года',
+    title: 'Тренировки по месяцам',
+    caption: 'Количество за каждый месяц года',
   }
-}
-
-const isBench = (name: string): boolean =>
-  name.toLocaleLowerCase('ru-RU').includes('жим лёжа')
-
-const buildBench = (
-  bundles: WorkoutBundle[],
-): {
-  points: ChartPoint[]
-  delta: number
-  best: string
-  oneRepMax: string
-} => {
-  const points: ChartPoint[] = []
-  let bestWeight = 0
-  let bestReps = 0
-
-  for (const bundle of bundles) {
-    const bench = bundle.exercises.find((exercise) =>
-      isBench(exercise.name),
-    )
-    if (!bench) continue
-
-    const done = bench.sets.filter((set) => set.done)
-    const best = done.sort((left, right) => right.weight - left.weight)[0]
-    if (!best || best.weight <= 0) continue
-
-    points.push({
-      label: formatShortDate(bundle.workout.startedAt),
-      value: best.weight,
-    })
-    if (best.weight > bestWeight) {
-      bestWeight = best.weight
-      bestReps = best.reps
-    }
-  }
-
-  return {
-    points: points.slice(-8),
-    delta:
-      points.length > 1
-        ? points[points.length - 1].value - points[0].value
-        : 0,
-    best:
-      bestWeight > 0 ? `${formatWeight(bestWeight)} кг × ${bestReps}` : '—',
-    oneRepMax:
-      bestWeight > 0
-        ? `${formatWeight(bestWeight * (1 + bestReps / 30))} кг`
-        : '—',
-  }
-}
-
-const buildMuscleSplit = (bundles: WorkoutBundle[]): MuscleSlice[] => {
-  const volumes = new Map<string, number>()
-  for (const bundle of bundles) {
-    for (const exercise of bundle.exercises) {
-      const volume = exercise.sets
-        .filter((set) => set.done)
-        .reduce((sum, set) => sum + set.weight * set.reps, 0)
-      if (volume <= 0) continue
-      volumes.set(
-        exercise.muscle,
-        (volumes.get(exercise.muscle) ?? 0) + volume,
-      )
-    }
-  }
-
-  const total = [...volumes.values()].reduce((sum, value) => sum + value, 0)
-  if (total <= 0) return []
-
-  return [...volumes.entries()]
-    .sort((left, right) => right[1] - left[1])
-    .slice(0, 5)
-    .map(([label, volume]) => ({
-      label,
-      value: Math.round((volume / total) * 100),
-      color: colorForMuscle(label),
-    }))
-}
-
-const buildHeatmap = async (base = new Date()): Promise<number[][]> => {
-  const currentWeek = startOfWeek(base)
-  const firstWeek = addDays(currentWeek, -11 * 7)
-  const workouts = await db.workouts
-    .where('startedAt')
-    .between(
-      firstWeek.toISOString(),
-      addDays(currentWeek, 7).toISOString(),
-      true,
-      false,
-    )
-    .toArray()
-
-  const counts = new Map<string, number>()
-  for (const workout of workouts) {
-    if (workout.deletedAt !== null || workout.status !== 'completed') {
-      continue
-    }
-    const key = dateKey(new Date(workout.startedAt))
-    counts.set(key, (counts.get(key) ?? 0) + 1)
-  }
-
-  return Array.from({ length: 12 }, (_, weekIndex) =>
-    Array.from({ length: 7 }, (_, dayIndex) => {
-      const date = addDays(firstWeek, weekIndex * 7 + dayIndex)
-      return Math.min(3, counts.get(dateKey(date)) ?? 0)
-    }),
-  )
 }
 
 export const getStatsData = async (
@@ -450,30 +289,20 @@ export const getStatsData = async (
     loadWorkouts(from, to),
     loadWorkouts(previousFrom, previousTo),
   ])
-  const [bundles, heatmap] = await Promise.all([
+  const [bundles, previousBundles] = await Promise.all([
     loadBundles(workouts),
-    buildHeatmap(),
+    loadBundles(previousWorkouts),
   ])
 
-  const currentTotals = computeTotals(workouts)
-  const previousTotals = computeTotals(previousWorkouts)
-  const bars = buildBars(period, workouts, from)
-  const bench = buildBench(bundles)
-  const muscleSplit = buildMuscleSplit(bundles)
+  const currentTotals = computeTotals(bundles)
+  const previousTotals = computeTotals(previousBundles)
+  const bars = buildBars(period, workouts)
 
   return {
     tiles: buildTiles(currentTotals, previousTotals),
     bars: bars.bars,
     barTitle: bars.title,
     barsCaption: bars.caption,
-    dense: bars.bars.length > 8,
-    bench: bench.points,
-    benchDelta: bench.delta,
-    benchBest: bench.best,
-    bench1RM: bench.oneRepMax,
-    muscleSplit,
-    muscleCenter: muscleSplit[0] ? `${muscleSplit[0].value}%` : '—',
-    heatmap,
     hasData: workouts.length > 0,
   }
 }

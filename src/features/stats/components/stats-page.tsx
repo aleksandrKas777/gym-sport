@@ -5,18 +5,16 @@ import {
   Badge,
   BarChart,
   Card,
-  Donut,
-  Heatmap,
   IconButton,
-  LineChart,
   PageHeader,
   SectionHead,
   SegmentedControl,
   StatTile,
 } from '@/components'
 import { getStatsData } from '@/lib/db/stats'
-import { formatWeight } from '@/lib/format'
 import type { Period } from '@/types'
+import { ExerciseProgressCard } from './exercise-progress-card'
+import { WorkoutCalendar } from './workout-calendar'
 
 const PERIOD_OPTIONS: { value: Period; label: string }[] = [
   { value: 'week', label: 'Неделя' },
@@ -37,8 +35,7 @@ export const StatsPage = () => {
     return best
   }, [data])
 
-  const volumeTile = data?.tiles[1]
-  const benchDelta = data?.benchDelta ?? 0
+  const countTile = data?.tiles[0]
 
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
@@ -88,12 +85,10 @@ export const StatsPage = () => {
             <Card className="gap-3">
               <SectionHead
                 title={data.barTitle}
-                subtitle="Общий объём, тонны"
+                subtitle="Количество тренировок"
                 action={
-                  volumeTile ? (
-                    <Badge variant="accent">
-                      {volumeTile.value} {volumeTile.unit}
-                    </Badge>
+                  countTile ? (
+                    <Badge variant="accent">{countTile.value}</Badge>
                   ) : null
                 }
               />
@@ -101,117 +96,16 @@ export const StatsPage = () => {
                 data={data.bars}
                 height={148}
                 highlight={maxIndex}
-                format={(value) =>
-                  data.dense
-                    ? `${Math.round(value)} т`
-                    : `${value.toFixed(1).replace('.', ',')} т`
-                }
+                format={(value) => String(Math.round(value))}
               />
               <p className="-mt-0.5 text-center text-[10px] text-subtle">
                 {data.barsCaption}
               </p>
             </Card>
 
-            <Card className="gap-3">
-              <SectionHead
-                title="Жим лёжа"
-                subtitle="Рабочий вес, кг"
-                action={
-                  data.bench.length > 1 ? (
-                    <Badge
-                      variant={benchDelta >= 0 ? 'success' : 'danger'}
-                    >
-                      {benchDelta > 0 ? '+' : ''}
-                      {formatWeight(benchDelta)} кг
-                    </Badge>
-                  ) : null
-                }
-              />
-              {data.bench.length > 1 ? (
-                <LineChart
-                  data={data.bench}
-                  height={140}
-                  format={(value) =>
-                    `${String(value).replace('.', ',')} кг`
-                  }
-                />
-              ) : (
-                <p className="py-4 text-center text-[11px] text-subtle">
-                  Добавь минимум две тренировки с жимом лёжа, чтобы увидеть
-                  прогресс.
-                </p>
-              )}
-              <div className="grid grid-cols-2 gap-2.5 border-t border-border pt-2.75">
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
-                    Лучший подход
-                  </span>
-                  <span className="tabular text-[12.5px] font-semibold">
-                    {data.benchBest}
-                  </span>
-                </div>
-                <div className="flex flex-col gap-0.5 border-l border-border pl-3">
-                  <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
-                    Расчётный 1ПМ
-                  </span>
-                  <span className="tabular text-[12.5px] font-semibold">
-                    {data.bench1RM}
-                  </span>
-                </div>
-              </div>
-            </Card>
+            <ExerciseProgressCard />
 
-            <Card className="gap-3">
-              <SectionHead
-                title="Группы мышц"
-                subtitle="Распределение объёма"
-                action={<Badge>за период</Badge>}
-              />
-              {data.muscleSplit.length > 0 ? (
-                <div className="flex items-center gap-4.5 pl-0.5">
-                  <Donut
-                    segments={data.muscleSplit}
-                    size={116}
-                    thickness={14}
-                    centerValue={data.muscleCenter}
-                    centerLabel={
-                      data.muscleSplit[0]?.label.toLowerCase() ?? ''
-                    }
-                  />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.75">
-                    {data.muscleSplit.map((slice) => (
-                      <div
-                        key={slice.label}
-                        className="flex items-center gap-2 text-[11.5px]"
-                      >
-                        <span
-                          className="size-2 shrink-0 rounded-[3px]"
-                          style={{ background: slice.color }}
-                        />
-                        <span className="text-muted-foreground">
-                          {slice.label}
-                        </span>
-                        <span className="tabular ml-auto font-semibold">
-                          {slice.value}%
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p className="py-4 text-center text-[11px] text-subtle">
-                  Отметь выполненные подходы, чтобы увидеть распределение.
-                </p>
-              )}
-            </Card>
-
-            <Card className="gap-3">
-              <SectionHead
-                title="Регулярность"
-                subtitle="Тренировки за 12 недель"
-              />
-              <Heatmap weeks={data.heatmap} />
-            </Card>
+            <WorkoutCalendar />
           </div>
         )}
       </div>

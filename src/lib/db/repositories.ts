@@ -15,8 +15,11 @@ import type {
   MuscleGroupRecord,
   OutboxItem,
   SyncEntity,
+  WorkoutCalendarDay,
+  WorkoutDetails,
   WorkoutExercise,
   WorkoutExerciseRecord,
+  WorkoutHistoryItem,
   WorkoutRecord,
   WorkoutSet,
   WorkoutSetRecord,
@@ -294,6 +297,143 @@ export const createExercise = async (
   return record
 }
 
+export const updateExercise = async (
+  id: string,
+  input: Pick<
+    Exercise,
+    'name' | 'muscle' | 'muscleGroupId' | 'loadType' | 'comment'
+  >,
+): Promise<ExerciseRecord> => {
+  const record = await db.exercises.get(id)
+  if (!record || record.deletedAt !== null) {
+    throw new Error('Упражнение не найдено')
+  }
+
+  const timestamp = now()
+  const next: ExerciseRecord = {
+    ...record,
+    ...input,
+    updatedAt: timestamp,
+  }
+
+  const workoutExercises = (
+    await db.workoutExercises
+      .where('exerciseId')
+      .equals(id)
+      .toArray()
+  ).filter((item) => item.deletedAt === null)
+
+  await db.transaction(
+    'rw',
+    db.exercises,
+    db.workoutExercises,
+    db.outbox,
+    async () => {
+      await db.exercises.put(next)
+      await queueChange('exercises', id)
+
+      if (workoutExercises.length > 0) {
+        await db.workoutExercises.bulkPut(
+          workoutExercises.map((item) => ({
+            ...item,
+            name: next.name,
+            muscle: next.muscle,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          workoutExercises.map((item) =>
+            queueChange('workoutExercises', item.id),
+          ),
+        )
+      }
+    },
+  )
+
+  return next
+}
+
+export const deleteExercise = async (
+  id: string,
+): Promise<{ removedFromActiveWorkout: boolean }> => {
+  const exercise = await db.exercises.get(id)
+  if (!exercise || exercise.deletedAt !== null) {
+    return { removedFromActiveWorkout: false }
+  }
+
+  const timestamp = now()
+  const activeWorkouts = await db.workouts
+    .filter(
+      (workout) =>
+        workout.status === 'active' && workout.deletedAt === null,
+    )
+    .toArray()
+  const activeWorkoutIds = new Set(
+    activeWorkouts.map((workout) => workout.id),
+  )
+  const workoutExercises = (
+    await db.workoutExercises.where('exerciseId').equals(id).toArray()
+  ).filter(
+    (item) =>
+      item.deletedAt === null && activeWorkoutIds.has(item.workoutId),
+  )
+  const sets =
+    workoutExercises.length > 0
+      ? (
+          await db.sets
+            .where('workoutExerciseId')
+            .anyOf(workoutExercises.map((item) => item.id))
+            .toArray()
+        ).filter((set) => set.deletedAt === null)
+      : []
+
+  await db.transaction(
+    'rw',
+    db.exercises,
+    db.workoutExercises,
+    db.sets,
+    db.outbox,
+    async () => {
+      await db.exercises.put({
+        ...exercise,
+        deletedAt: timestamp,
+        updatedAt: timestamp,
+      })
+      await queueChange('exercises', id)
+
+      if (workoutExercises.length > 0) {
+        await db.workoutExercises.bulkPut(
+          workoutExercises.map((item) => ({
+            ...item,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          workoutExercises.map((item) =>
+            queueChange('workoutExercises', item.id),
+          ),
+        )
+      }
+
+      if (sets.length > 0) {
+        await db.sets.bulkPut(
+          sets.map((set) => ({
+            ...set,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          sets.map((set) => queueChange('sets', set.id)),
+        )
+      }
+    },
+  )
+
+  return { removedFromActiveWorkout: workoutExercises.length > 0 }
+}
+
 export const getActiveWorkout = async (): Promise<WorkoutRecord | null> => {
   const workout = await db.workouts
     .filter(
@@ -327,11 +467,200 @@ export const getLastWorkoutSummary =
       startedAt: last.startedAt,
       relative: formatRelativeDate(last.startedAt),
       durationSec: last.durationSec,
-      volumeKg: last.volumeKg,
       doneSets: totals.doneSets,
       exercises,
     }
   }
+
+export const listWorkoutHistory = async (): Promise<
+  WorkoutHistoryItem[]
+> => {
+  const workouts = await db.workouts
+    .filter(
+      (record) =>
+        record.status === 'completed' && record.deletedAt === null,
+    )
+    .toArray()
+  if (workouts.length === 0) return []
+
+  workouts.sort((left, right) =>
+    right.startedAt.localeCompare(left.startedAt),
+  )
+
+  const workoutExercises = await db.workoutExercises
+    .where('workoutId')
+    .anyOf(workouts.map((workout) => workout.id))
+    .toArray()
+  const activeExercises = workoutExercises.filter(
+    (record) => record.deletedAt === null,
+  )
+  const sets =
+    activeExercises.length > 0
+      ? await db.sets
+          .where('workoutExerciseId')
+          .anyOf(activeExercises.map((record) => record.id))
+          .toArray()
+      : []
+  const activeSets = sets.filter((set) => set.deletedAt === null)
+
+  return workouts.map((workout) => {
+    const exercises = activeExercises.filter(
+      (record) => record.workoutId === workout.id,
+    )
+    const exerciseIds = new Set(exercises.map((record) => record.id))
+    const doneSets = activeSets.filter(
+      (set) => set.done && exerciseIds.has(set.workoutExerciseId),
+    ).length
+
+    return {
+      id: workout.id,
+      title: workout.title,
+      startedAt: workout.startedAt,
+      relative: formatRelativeDate(workout.startedAt),
+      durationSec: workout.durationSec,
+      exerciseCount: exercises.length,
+      doneSets,
+    }
+  })
+}
+
+export const getWorkoutDetails = async (
+  workoutId: string,
+): Promise<WorkoutDetails | null> => {
+  const workout = await db.workouts.get(workoutId)
+  if (!workout || workout.deletedAt !== null) return null
+
+  const [exercises, totals] = await Promise.all([
+    getWorkoutExercises(workoutId),
+    getWorkoutVolume(workoutId),
+  ])
+
+  return {
+    id: workout.id,
+    title: workout.title,
+    startedAt: workout.startedAt,
+    relative: formatRelativeDate(workout.startedAt),
+    durationSec: workout.durationSec,
+    exercises,
+    doneSets: totals.doneSets,
+    totalSets: totals.totalSets,
+  }
+}
+
+export const getLatestWorkoutStartedAt = async (): Promise<
+  string | null
+> => {
+  const workouts = await db.workouts
+    .filter(
+      (record) =>
+        record.status === 'completed' && record.deletedAt === null,
+    )
+    .toArray()
+  workouts.sort((left, right) =>
+    right.startedAt.localeCompare(left.startedAt),
+  )
+  return workouts[0]?.startedAt ?? null
+}
+
+export const listWorkoutCalendar = async (
+  month: Date,
+): Promise<WorkoutCalendarDay[]> => {
+  const from = new Date(month.getFullYear(), month.getMonth(), 1)
+  const to = new Date(month.getFullYear(), month.getMonth() + 1, 1)
+  const workouts = await db.workouts
+    .where('startedAt')
+    .between(from.toISOString(), to.toISOString(), true, false)
+    .toArray()
+  const counts = new Map<string, number>()
+
+  for (const workout of workouts) {
+    if (workout.deletedAt !== null || workout.status !== 'completed') {
+      continue
+    }
+    const date = new Date(workout.startedAt)
+    const key = `${date.getFullYear()}-${String(
+      date.getMonth() + 1,
+    ).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+
+  return [...counts.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([dateKey, count]) => ({ dateKey, count }))
+}
+
+export const deleteWorkout = async (
+  workoutId: string,
+): Promise<boolean> => {
+  const workout = await db.workouts.get(workoutId)
+  if (!workout || workout.deletedAt !== null) return false
+  if (workout.status === 'active') {
+    throw new Error('Нельзя удалить активную тренировку')
+  }
+
+  const workoutExercises = await db.workoutExercises
+    .where('workoutId')
+    .equals(workoutId)
+    .toArray()
+  const activeExercises = workoutExercises.filter(
+    (record) => record.deletedAt === null,
+  )
+  const sets =
+    activeExercises.length > 0
+      ? await db.sets
+          .where('workoutExerciseId')
+          .anyOf(activeExercises.map((record) => record.id))
+          .toArray()
+      : []
+  const activeSets = sets.filter((set) => set.deletedAt === null)
+  const timestamp = now()
+
+  await db.transaction(
+    'rw',
+    db.workouts,
+    db.workoutExercises,
+    db.sets,
+    db.outbox,
+    async () => {
+      await db.workouts.put({
+        ...workout,
+        deletedAt: timestamp,
+        updatedAt: timestamp,
+      })
+      await queueChange('workouts', workoutId)
+
+      if (activeExercises.length > 0) {
+        await db.workoutExercises.bulkPut(
+          activeExercises.map((record) => ({
+            ...record,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          activeExercises.map((record) =>
+            queueChange('workoutExercises', record.id),
+          ),
+        )
+      }
+
+      if (activeSets.length > 0) {
+        await db.sets.bulkPut(
+          activeSets.map((set) => ({
+            ...set,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          activeSets.map((set) => queueChange('sets', set.id)),
+        )
+      }
+    },
+  )
+
+  return true
+}
 
 export const startWorkout = async (
   title = 'Тренировка',

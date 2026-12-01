@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DesignIndexRouteImport } from './routes/design/index'
 import { Route as ExercisesIndexRouteImport } from './routes/exercises/index'
+import { Route as HistoryIndexRouteImport } from './routes/history/index'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as StatsIndexRouteImport } from './routes/stats/index'
@@ -30,6 +31,11 @@ const DesignIndexRoute = DesignIndexRouteImport.update({
 const ExercisesIndexRoute = ExercisesIndexRouteImport.update({
   id: '/exercises/',
   path: '/exercises/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryIndexRoute = HistoryIndexRouteImport.update({
+  id: '/history/',
+  path: '/history/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
@@ -57,6 +63,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/design/': typeof DesignIndexRoute
   '/exercises/': typeof ExercisesIndexRoute
+  '/history/': typeof HistoryIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/stats/': typeof StatsIndexRoute
@@ -66,6 +73,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/design': typeof DesignIndexRoute
   '/exercises': typeof ExercisesIndexRoute
+  '/history': typeof HistoryIndexRoute
   '/onboarding': typeof OnboardingIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/stats': typeof StatsIndexRoute
@@ -76,6 +84,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/design/': typeof DesignIndexRoute
   '/exercises/': typeof ExercisesIndexRoute
+  '/history/': typeof HistoryIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/stats/': typeof StatsIndexRoute
@@ -87,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/design/'
     | '/exercises/'
+    | '/history/'
     | '/onboarding/'
     | '/settings/'
     | '/stats/'
@@ -96,6 +106,7 @@ export interface FileRouteTypes {
     | '/'
     | '/design'
     | '/exercises'
+    | '/history'
     | '/onboarding'
     | '/settings'
     | '/stats'
@@ -105,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/design/'
     | '/exercises/'
+    | '/history/'
     | '/onboarding/'
     | '/settings/'
     | '/stats/'
@@ -115,6 +127,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DesignIndexRoute: typeof DesignIndexRoute
   ExercisesIndexRoute: typeof ExercisesIndexRoute
+  HistoryIndexRoute: typeof HistoryIndexRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   StatsIndexRoute: typeof StatsIndexRoute
@@ -142,6 +155,13 @@ declare module '@tanstack/react-router' {
       path: '/exercises'
       fullPath: '/exercises/'
       preLoaderRoute: typeof ExercisesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history/': {
+      id: '/history/'
+      path: '/history'
+      fullPath: '/history/'
+      preLoaderRoute: typeof HistoryIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding/': {
@@ -179,6 +199,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DesignIndexRoute: DesignIndexRoute,
   ExercisesIndexRoute: ExercisesIndexRoute,
+  HistoryIndexRoute: HistoryIndexRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   StatsIndexRoute: StatsIndexRoute,

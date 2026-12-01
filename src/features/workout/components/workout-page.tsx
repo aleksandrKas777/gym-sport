@@ -8,7 +8,6 @@ import {
   LoaderCircle,
   Plus,
   Timer,
-  Weight,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -39,7 +38,6 @@ import {
 import {
   formatClock,
   formatLongDate,
-  formatNumber,
 } from '@/lib/format'
 import { runSync } from '@/lib/sync/engine'
 import type {
@@ -136,14 +134,6 @@ export const WorkoutPage = () => {
     (sum, exercise) => sum + exercise.sets.length,
     0,
   )
-  const volume = exercises.reduce(
-    (sum, exercise) =>
-      sum +
-      exercise.sets
-        .filter((set) => set.done)
-        .reduce((setSum, set) => setSum + set.weight * set.reps, 0),
-    0,
-  )
 
   const elapsed = workout
     ? Math.max(0, Math.round((now - new Date(workout.startedAt).getTime()) / 1000))
@@ -228,7 +218,7 @@ export const WorkoutPage = () => {
     const result = await finishWorkout(workout.id)
     if (!result) return
     toast.success('Тренировка сохранена', {
-      description: `${formatNumber(result.volumeKg)} кг · ${doneSets} подходов`,
+      description: `${doneSets} подходов`,
     })
     setRest(null)
     void runSync()
@@ -257,9 +247,9 @@ export const WorkoutPage = () => {
               label="время"
             />
             <StatPill
-              icon={<Weight size={14} />}
-              value={`${formatNumber(volume)} кг`}
-              label="тоннаж"
+              icon={<Dumbbell size={14} />}
+              value={String(exercises.length)}
+              label="упражнения"
             />
             <StatPill
               icon={<CheckCheck size={14} />}

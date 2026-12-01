@@ -41,10 +41,10 @@ export const NumberStepper = ({
       role="group"
       aria-label={label}
       className={cn(
-        'grid h-10 items-center overflow-hidden rounded-[10px] border border-border bg-secondary',
+        'grid h-11 items-center overflow-hidden rounded-[12px] border border-border bg-secondary',
         size === 'sm'
-          ? 'h-[38px] grid-cols-[23px_minmax(0,1fr)_23px]'
-          : 'grid-cols-[26px_minmax(0,1fr)_26px]',
+          ? 'grid-cols-[34px_minmax(0,1fr)_34px]'
+          : 'h-12 grid-cols-[38px_minmax(0,1fr)_38px]',
         className,
       )}
     >
@@ -59,7 +59,7 @@ export const NumberStepper = ({
       >
         <Minus strokeWidth={2.5} />
       </IconButton>
-      <span className="tabular flex items-baseline justify-center gap-0.5 overflow-hidden text-[13.5px] font-semibold whitespace-nowrap">
+      <span className="tabular flex items-baseline justify-center gap-0.5 overflow-hidden text-[14px] font-semibold whitespace-nowrap">
         {format ? format(value) : value}
         {unit ? (
           <span className="text-[9.5px] font-medium text-subtle">{unit}</span>

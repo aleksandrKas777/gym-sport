@@ -15,6 +15,7 @@ import {
   Button,
   Card,
   Chip,
+  ConfirmDialog,
   EmptyState,
   ExerciseRow,
   IconButton,
@@ -28,6 +29,7 @@ import {
   addExerciseToWorkout,
   createExercise,
   createMuscleGroup,
+  deleteExercise,
   deleteMuscleGroup,
   getActiveWorkout,
   getExerciseBestResult,
@@ -38,6 +40,7 @@ import {
   listMuscleGroups,
   listRecentExerciseIds,
   renameMuscleGroup,
+  updateExercise,
 } from '@/lib/db/repositories'
 import {
   UNGROUPED_GROUP_ID,
@@ -88,6 +91,9 @@ export const ExercisesPage = () => {
   const [groupFilter, setGroupFilter] = useState<string | 'all'>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const [editingExerciseId, setEditingExerciseId] = useState<
+    string | null
+  >(null)
   const [form, setForm] = useState<ExerciseForm>(DEFAULT_FORM)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -96,6 +102,12 @@ export const ExercisesPage = () => {
   const [groupName, setGroupName] = useState('')
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null)
   const [groupError, setGroupError] = useState<string | null>(null)
+  const [groupToDelete, setGroupToDelete] = useState<{
+    group: MuscleGroupRecord
+    message: string
+  } | null>(null)
+  const [exerciseToDelete, setExerciseToDelete] =
+    useState<Exercise | null>(null)
 
   const selected = exercises.find((exercise) => exercise.id === selectedId)
   const bestResult = useLiveQuery(
@@ -170,6 +182,7 @@ export const ExercisesPage = () => {
     const ungrouped = groups.find(
       (group) => group.id === UNGROUPED_GROUP_ID,
     )
+    setEditingExerciseId(null)
     setForm({
       ...DEFAULT_FORM,
       muscleGroupId:
@@ -179,7 +192,20 @@ export const ExercisesPage = () => {
     setCreateOpen(true)
   }
 
-  const handleCreate = async () => {
+  const openEdit = (exercise: Exercise) => {
+    setSelectedId(null)
+    setEditingExerciseId(exercise.id)
+    setForm({
+      name: exercise.name,
+      muscleGroupId: exercise.muscleGroupId,
+      loadType: exercise.loadType,
+      comment: exercise.comment ?? '',
+    })
+    setFormError(null)
+    setCreateOpen(true)
+  }
+
+  const handleSubmit = async () => {
     const parsed = exerciseFormSchema.safeParse(form)
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? 'Проверь поля')
@@ -194,19 +220,35 @@ export const ExercisesPage = () => {
       return
     }
 
+    const input = {
+      name: parsed.data.name,
+      muscle: group.name,
+      muscleGroupId: group.id,
+      loadType: parsed.data.loadType,
+      comment: parsed.data.comment?.trim() || null,
+    }
+
     setSaving(true)
     try {
-      await createExercise({
-        name: parsed.data.name,
-        muscle: group.name,
-        muscleGroupId: group.id,
-        loadType: parsed.data.loadType,
-        comment: parsed.data.comment?.trim() || null,
-      })
-      setCreateOpen(false)
-      toast.success('Упражнение добавлено', {
-        description: parsed.data.name,
-      })
+      if (editingExerciseId) {
+        await updateExercise(editingExerciseId, input)
+        setCreateOpen(false)
+        setEditingExerciseId(null)
+        setSelectedId(editingExerciseId)
+        toast.success('Упражнение обновлено', {
+          description: input.name,
+        })
+      } else {
+        await createExercise(input)
+        setCreateOpen(false)
+        toast.success('Упражнение добавлено', {
+          description: input.name,
+        })
+      }
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : 'Не удалось сохранить',
+      )
     } finally {
       setSaving(false)
     }
@@ -261,15 +303,20 @@ export const ExercisesPage = () => {
     }
   }
 
-  const handleDeleteGroup = async (group: MuscleGroupRecord) => {
+  const handleDeleteGroup = (group: MuscleGroupRecord) => {
     const count = exercises.filter(
       (exercise) => exercise.muscleGroupId === group.id,
     ).length
     const message =
       count > 0
-        ? `${phraseForGroup(group)} перейдут в «Без группы». Удалить группу?`
-        : `Удалить группу «${group.name}»?`
-    if (!window.confirm(message)) return
+        ? `${phraseForGroup(group)} перейдут в «Без группы».`
+        : `Группа «${group.name}» будет удалена.`
+    setGroupToDelete({ group, message })
+  }
+
+  const confirmDeleteGroup = async () => {
+    if (!groupToDelete) return
+    const { group } = groupToDelete
 
     try {
       await deleteMuscleGroup(group.id)
@@ -288,6 +335,25 @@ export const ExercisesPage = () => {
     return hint
       ? `Последний раз: ${hint.relative} · ${hint.topSet}`
       : 'Ещё не выполнял'
+  }
+
+  const handleDeleteExercise = async () => {
+    if (!exerciseToDelete) return
+
+    try {
+      const result = await deleteExercise(exerciseToDelete.id)
+      setSelectedId(null)
+      toast.success('Упражнение удалено', {
+        description: result.removedFromActiveWorkout
+          ? `${exerciseToDelete.name} · убрано из активной тренировки`
+          : exerciseToDelete.name,
+      })
+    } catch (error) {
+      toast.error('Не удалось удалить упражнение', {
+        description:
+          error instanceof Error ? error.message : 'Неизвестная ошибка',
+      })
+    }
   }
 
   return (
@@ -438,6 +504,25 @@ export const ExercisesPage = () => {
                   </p>
                 ) : null}
               </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <IconButton
+                  label="Редактировать упражнение"
+                  variant="secondary"
+                  size="icon-sm"
+                  onClick={() => openEdit(selected)}
+                >
+                  <Pencil size={15} />
+                </IconButton>
+                <IconButton
+                  label="Удалить упражнение"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-subtle hover:text-danger"
+                  onClick={() => setExerciseToDelete(selected)}
+                >
+                  <Trash2 size={15} />
+                </IconButton>
+              </div>
             </div>
 
             <Card className="gap-0 overflow-hidden p-0">
@@ -530,9 +615,23 @@ export const ExercisesPage = () => {
 
       <BottomSheet
         open={createOpen}
-        onOpenChange={setCreateOpen}
-        title="Новое упражнение"
-        description="Появится в библиотеке и в выборе упражнений"
+        onOpenChange={(open) => {
+          setCreateOpen(open)
+          if (!open) {
+            setEditingExerciseId(null)
+            setFormError(null)
+          }
+        }}
+        title={
+          editingExerciseId
+            ? 'Редактировать упражнение'
+            : 'Новое упражнение'
+        }
+        description={
+          editingExerciseId
+            ? 'Измени название, группу мышц или тип нагрузки'
+            : 'Появится в библиотеке и в выборе упражнений'
+        }
       >
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="exercise-name">Название</Label>
@@ -617,11 +716,13 @@ export const ExercisesPage = () => {
 
         <Button
           className="w-full"
-          onClick={() => void handleCreate()}
+          onClick={() => void handleSubmit()}
           disabled={saving || groups.length === 0}
         >
-          <Plus size={16} />
-          Создать упражнение
+          {editingExerciseId ? <Check size={16} /> : <Plus size={16} />}
+          {editingExerciseId
+            ? 'Сохранить изменения'
+            : 'Создать упражнение'}
         </Button>
       </BottomSheet>
 
@@ -716,6 +817,34 @@ export const ExercisesPage = () => {
           Исторические тренировки сохраняют прежние названия.
         </p>
       </BottomSheet>
+
+      <ConfirmDialog
+        open={groupToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setGroupToDelete(null)
+        }}
+        title="Удалить группу?"
+        description={groupToDelete?.message}
+        confirmLabel="Удалить"
+        tone="danger"
+        onConfirm={confirmDeleteGroup}
+      />
+
+      <ConfirmDialog
+        open={exerciseToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setExerciseToDelete(null)
+        }}
+        title="Удалить упражнение?"
+        description={
+          exerciseToDelete
+            ? `«${exerciseToDelete.name}» исчезнет из библиотеки и выбора. История тренировок и статистика сохранятся. Если оно добавлено в активную тренировку, оно будет убрано и оттуда.`
+            : undefined
+        }
+        confirmLabel="Удалить"
+        tone="danger"
+        onConfirm={handleDeleteExercise}
+      />
     </div>
   )
 }

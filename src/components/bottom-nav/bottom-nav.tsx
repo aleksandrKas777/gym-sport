@@ -1,8 +1,9 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { ChartColumn, Dumbbell, Library } from 'lucide-react'
+import { ChartColumn, Dumbbell, History, Library } from 'lucide-react'
 
 const TABS = [
   { to: '/workout', label: 'Тренировка', icon: Dumbbell },
+  { to: '/history', label: 'История', icon: History },
   { to: '/exercises', label: 'Библиотека', icon: Library },
   { to: '/stats', label: 'Статистика', icon: ChartColumn },
 ]
@@ -19,7 +20,7 @@ export const BottomNav = () => {
   return (
     <nav
       aria-label="Основная навигация"
-      className="grid shrink-0 grid-cols-3 border-t border-border bg-background/92 px-3 pt-1.75 pb-5 backdrop-blur-xl"
+      className="grid shrink-0 grid-cols-4 border-t border-border bg-background/92 px-3 pt-1.75 pb-5 backdrop-blur-xl"
     >
       {TABS.map((tab) => {
         const active = pathname === tab.to
