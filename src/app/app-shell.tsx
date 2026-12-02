@@ -193,7 +193,7 @@ export const AppShell = () => {
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2 px-3 pt-2 lg:hidden">
+          <div className="flex items-center justify-between gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] lg:hidden">
             <SyncStatus />
             <Link
               to="/settings"
