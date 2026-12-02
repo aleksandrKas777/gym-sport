@@ -6,6 +6,7 @@ import {
 } from '@/lib/db/repositories'
 
 import { ensureSeedData } from '@/lib/db/seed'
+import { nowIso } from '@/lib/datetime'
 import { APP_ID, SCHEMA_VERSION } from '@/lib/db/schema'
 import { useSyncStore } from '@/stores/useSyncStore'
 import { bootstrapTable, initTable } from './api'
@@ -122,7 +123,7 @@ const finishOnboarding = async (): Promise<void> => {
   await Promise.all([
     setMeta('onboarding.completed', true),
     setMeta('onboarding.skipped', false),
-    setMeta('onboarding.completedAt', new Date().toISOString()),
+    setMeta('onboarding.completedAt', nowIso()),
   ])
 }
 
@@ -131,7 +132,7 @@ export const skipOnboarding = async (): Promise<void> => {
   await Promise.all([
     setMeta('onboarding.completed', true),
     setMeta('onboarding.skipped', true),
-    setMeta('onboarding.completedAt', new Date().toISOString()),
+    setMeta('onboarding.completedAt', nowIso()),
   ])
   useSyncStore.getState().setStatus('not-configured')
 }

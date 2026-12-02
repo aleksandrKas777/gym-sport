@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { deleteMeta, getMeta, setMeta } from '@/lib/db/repositories'
+import { nowIso } from '@/lib/datetime'
 
 export const syncConfigSchema = z.object({
   endpoint: z.string().url('Укажи корректный URL веб-приложения'),
@@ -33,7 +34,7 @@ export const saveSyncConfig = async (config: SyncConfig): Promise<void> => {
     setMeta(ENDPOINT_KEY, config.endpoint),
     setMeta(TOKEN_KEY, config.token),
     setMeta(DEVICE_ID_KEY, config.deviceId),
-    setMeta(CONNECTED_AT_KEY, new Date().toISOString()),
+    setMeta(CONNECTED_AT_KEY, nowIso()),
   ])
 }
 

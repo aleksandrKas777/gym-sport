@@ -1,4 +1,5 @@
 import { countPendingChanges } from '@/lib/db/repositories'
+import { instantFrom, nowMilliseconds } from '@/lib/datetime'
 import { getLastSyncedAt, isSyncConfigured } from './config'
 import { runSync } from './engine'
 
@@ -29,7 +30,8 @@ export const autoSync = async ({
     const lastSyncedAt = await getLastSyncedAt()
     if (
       lastSyncedAt &&
-      Date.now() - new Date(lastSyncedAt).getTime() <
+      nowMilliseconds() -
+        instantFrom(lastSyncedAt).epochMilliseconds <
         AUTO_SYNC_INTERVAL_MS
     ) {
       return

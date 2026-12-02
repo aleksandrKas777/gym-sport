@@ -3,6 +3,15 @@ import {
   formatShortDate,
   formatWeight,
 } from '@/lib/format'
+import {
+  dayKey,
+  instantFrom,
+  monthStartIso,
+  nextMonthStartIso,
+  nowIso,
+  plainDateFromKey,
+  startOfDayIso,
+} from '@/lib/datetime'
 import type {
   Exercise,
   ExerciseBestResult,
@@ -30,7 +39,7 @@ import {
   UNGROUPED_GROUP_NAME,
 } from './schema'
 
-const now = () => new Date().toISOString()
+const now = () => nowIso()
 
 const baseMeta = () => ({
   createdAt: now(),
@@ -563,13 +572,16 @@ export const getLatestWorkoutStartedAt = async (): Promise<
 }
 
 export const listWorkoutCalendar = async (
-  month: Date,
+  month: Temporal.PlainYearMonth,
 ): Promise<WorkoutCalendarDay[]> => {
-  const from = new Date(month.getFullYear(), month.getMonth(), 1)
-  const to = new Date(month.getFullYear(), month.getMonth() + 1, 1)
   const workouts = await db.workouts
     .where('startedAt')
-    .between(from.toISOString(), to.toISOString(), true, false)
+    .between(
+      monthStartIso(month),
+      nextMonthStartIso(month),
+      true,
+      false,
+    )
     .toArray()
   const counts = new Map<string, number>()
 
@@ -577,16 +589,40 @@ export const listWorkoutCalendar = async (
     if (workout.deletedAt !== null || workout.status !== 'completed') {
       continue
     }
-    const date = new Date(workout.startedAt)
-    const key = `${date.getFullYear()}-${String(
-      date.getMonth() + 1,
-    ).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const key = dayKey(workout.startedAt)
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
 
   return [...counts.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([dateKey, count]) => ({ dateKey, count }))
+}
+
+export const listWorkoutDetailsByDay = async (
+  dateKey: string,
+): Promise<WorkoutDetails[]> => {
+  const date = plainDateFromKey(dateKey)
+  const from = startOfDayIso(date)
+  const to = startOfDayIso(date.add({ days: 1 }))
+  const workouts = await db.workouts
+    .where('startedAt')
+    .between(from, to, true, false)
+    .toArray()
+  const completed = workouts
+    .filter(
+      (workout) =>
+        workout.status === 'completed' && workout.deletedAt === null,
+    )
+    .sort((left, right) =>
+      right.startedAt.localeCompare(left.startedAt),
+    )
+  const details = await Promise.all(
+    completed.map((workout) => getWorkoutDetails(workout.id)),
+  )
+
+  return details.filter(
+    (detail): detail is WorkoutDetails => detail !== null,
+  )
 }
 
 export const deleteWorkout = async (
@@ -911,10 +947,7 @@ export const getExercisePerformanceHistory = async (
     )[0]
     if (!bestWeight || !bestReps) continue
 
-    const date = new Date(workout.startedAt)
-    const key = `${date.getFullYear()}-${String(
-      date.getMonth() + 1,
-    ).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const key = dayKey(workout.startedAt)
     const existing = byDate.get(key)
 
     byDate.set(key, {
@@ -1107,8 +1140,8 @@ export const finishWorkout = async (
   const durationSec = Math.max(
     0,
     Math.round(
-      (new Date(finishedAt).getTime() -
-        new Date(record.startedAt).getTime()) /
+      (instantFrom(finishedAt).epochMilliseconds -
+        instantFrom(record.startedAt).epochMilliseconds) /
         1000,
     ),
   )

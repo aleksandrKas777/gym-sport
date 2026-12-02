@@ -5,6 +5,7 @@ import {
   exerciseLoadTypeSchema,
   muscleGroupNameSchema,
 } from '@/lib/db/schema'
+import { plainDateToInstantIso } from '@/lib/datetime'
 
 const REPS = 8
 
@@ -96,19 +97,19 @@ const parseHeaderDate = (value: string): ParsedDate | null => {
   if (!match) return null
 
   const year = Number(match[3]) === 2025 ? 2026 : Number(match[3])
-  const monthIndex = Number(match[2]) - 1
-  if (monthIndex < 0 || monthIndex > 11) return null
+  const month = Number(match[2])
+  if (month < 1 || month > 12) return null
 
-  const maxDay = new Date(year, monthIndex + 1, 0).getDate()
-  const day = Math.min(Number(match[1]), maxDay)
+  const daysInMonth = Temporal.PlainYearMonth.from({
+    year,
+    month,
+  }).daysInMonth
+  const day = Math.min(Number(match[1]), daysInMonth)
   if (day < 1) return null
 
-  const date = new Date(year, monthIndex, day, 12, 0, 0, 0)
-  const key = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(
-    day,
-  ).padStart(2, '0')}`
+  const date = Temporal.PlainDate.from({ year, month, day })
 
-  return { key, iso: date.toISOString() }
+  return { key: date.toString(), iso: plainDateToInstantIso(date) }
 }
 
 const parseCellWeight = (raw: string): number | null => {

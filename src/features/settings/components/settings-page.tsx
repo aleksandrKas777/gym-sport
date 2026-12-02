@@ -33,17 +33,18 @@ import type { ConnectionCheck } from '@/lib/sync/connect'
 import { getConnectedAt, getSyncConfig } from '@/lib/sync/config'
 import { runSync } from '@/lib/sync/engine'
 import { connectionFormSchema } from '@/lib/sync/form'
+import { zonedFromInstant } from '@/lib/datetime'
 import { useSyncStore } from '@/stores/useSyncStore'
 import { ImportCard } from './import-card'
 
 const formatDateTime = (iso: string | null | undefined): string => {
   if (!iso) return 'ещё не было'
-  return new Intl.DateTimeFormat('ru-RU', {
+  return zonedFromInstant(iso).toLocaleString('ru-RU', {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(iso))
+  })
 }
 
 type PendingAction = {

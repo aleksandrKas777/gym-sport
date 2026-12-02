@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { nowIso } from '@/lib/datetime'
 import type {
   ExerciseRecord,
   MetaEntry,
@@ -14,7 +15,7 @@ import {
   UNGROUPED_GROUP_NAME,
 } from './schema'
 
-const now = () => new Date().toISOString()
+const now = () => nowIso()
 
 class GymDatabase extends Dexie {
   muscleGroups!: Table<MuscleGroupRecord, string>

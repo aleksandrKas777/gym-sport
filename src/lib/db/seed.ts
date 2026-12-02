@@ -1,8 +1,9 @@
 import { EXERCISES } from '@/lib/mock'
+import { nowIso } from '@/lib/datetime'
 import { db, seedMuscleGroups } from './db'
 import type { ExerciseRecord } from './schema'
 
-const now = () => new Date().toISOString()
+const now = () => nowIso()
 
 export const buildExerciseRecord = (
   exercise: (typeof EXERCISES)[number],

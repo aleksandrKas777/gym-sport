@@ -1,15 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarDays, LoaderCircle } from 'lucide-react'
 import {
-  Badge,
   BarChart,
   Card,
   IconButton,
   PageHeader,
   SectionHead,
   SegmentedControl,
-  StatTile,
 } from '@/components'
 import { getStatsData } from '@/lib/db/stats'
 import type { Period } from '@/types'
@@ -25,17 +23,6 @@ const PERIOD_OPTIONS: { value: Period; label: string }[] = [
 export const StatsPage = () => {
   const [period, setPeriod] = useState<Period>('week')
   const data = useLiveQuery(() => getStatsData(period), [period])
-
-  const maxIndex = useMemo(() => {
-    if (!data) return 0
-    let best = 0
-    data.bars.forEach((point, index) => {
-      if (point.value > data.bars[best].value) best = index
-    })
-    return best
-  }, [data])
-
-  const countTile = data?.tiles[0]
 
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
@@ -69,33 +56,16 @@ export const StatsPage = () => {
           </Card>
         ) : (
           <div className="flex flex-col gap-2.5 px-4 pt-1 pb-6">
-            <div className="grid grid-cols-3 gap-1.75">
-              {data.tiles.map((tile) => (
-                <StatTile
-                  key={tile.id}
-                  label={tile.label}
-                  value={tile.value}
-                  unit={tile.unit}
-                  delta={tile.delta}
-                  trend={tile.trend}
-                />
-              ))}
-            </div>
-
             <Card className="gap-3">
               <SectionHead
                 title={data.barTitle}
                 subtitle="Количество тренировок"
-                action={
-                  countTile ? (
-                    <Badge variant="accent">{countTile.value}</Badge>
-                  ) : null
-                }
               />
               <BarChart
                 data={data.bars}
                 height={148}
-                highlight={maxIndex}
+                highlight={null}
+                labelValues
                 format={(value) => String(Math.round(value))}
               />
               <p className="-mt-0.5 text-center text-[10px] text-subtle">

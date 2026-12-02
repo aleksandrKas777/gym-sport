@@ -20,6 +20,7 @@ import {
   PERIOD_STATS,
 } from '@/lib/mock'
 import { formatClock, formatWeight } from '@/lib/format'
+import { nowMilliseconds } from '@/lib/datetime'
 import type {
   MuscleGroup,
   Period,
@@ -553,7 +554,7 @@ export const DesignPage = () => {
                   sets: [
                     ...current.sets,
                     {
-                      id: `kit-${current.sets.length}-${Date.now()}`,
+                      id: `kit-${current.sets.length}-${nowMilliseconds()}`,
                       weight:
                         current.sets[current.sets.length - 1]?.weight ?? 12,
                       reps: 15,

@@ -18,23 +18,21 @@ import {
   formatLongDate,
   formatShortDate,
 } from '@/lib/format'
+import { yearMonthFromInstant } from '@/lib/datetime'
 import type { WorkoutHistoryItem } from '@/types'
 import { WorkoutDetailsSheet } from './workout-details-sheet'
 import { WorkoutHistoryRow } from './workout-history-row'
 
-const monthKey = (iso: string): string => {
-  const date = new Date(iso)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
-    2,
-    '0',
-  )}`
-}
+const monthKey = (iso: string): string =>
+  yearMonthFromInstant(iso).toString()
 
 const monthLabel = (iso: string): string => {
-  const formatted = new Intl.DateTimeFormat('ru-RU', {
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date(iso))
+  const formatted = yearMonthFromInstant(iso)
+    .toPlainDate({ day: 1 })
+    .toLocaleString('ru-RU', {
+      month: 'long',
+      year: 'numeric',
+    })
   return formatted.charAt(0).toUpperCase() + formatted.slice(1)
 }
 

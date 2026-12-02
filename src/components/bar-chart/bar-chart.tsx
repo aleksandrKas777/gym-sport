@@ -13,7 +13,10 @@ export type BarChartProps = {
   data: ChartPoint[]
   height?: number
   format?: (value: number) => string
-  highlight?: number
+  /** null — все столбцы одного цвета без выделения. */
+  highlight?: number | null
+  /** Подписать значением каждый столбец. */
+  labelValues?: boolean
   className?: string
 }
 
@@ -22,10 +25,12 @@ export const BarChart = ({
   height = 150,
   format,
   highlight,
+  labelValues = false,
   className,
 }: BarChartProps) => {
-  const activeIndex = highlight ?? data.length - 1
-  const activeValue = data[activeIndex]?.value ?? 0
+  const uniform = highlight === null
+  const activeIndex = uniform ? -1 : (highlight ?? data.length - 1)
+  const activeValue = uniform ? 0 : (data[activeIndex]?.value ?? 0)
   const maxValue = Math.max(...data.map((point) => point.value), 0.0001)
 
   const chartData = useMemo<ChartData<'bar'>>(
@@ -35,12 +40,12 @@ export const BarChart = ({
         {
           data: data.map((point) => point.value),
           backgroundColor: data.map((point, index) =>
-            index === activeIndex && point.value > 0
+            uniform || (index === activeIndex && point.value > 0)
               ? CHART_PRIMARY
               : '#262a31',
           ),
           hoverBackgroundColor: data.map((_, index) =>
-            index === activeIndex ? CHART_PRIMARY : '#30343c',
+            uniform || index === activeIndex ? CHART_PRIMARY : '#30343c',
           ),
           borderRadius: 6,
           borderSkipped: false,
@@ -51,7 +56,7 @@ export const BarChart = ({
         },
       ],
     }),
-    [data, activeIndex],
+    [data, activeIndex, uniform],
   )
 
   const options = useMemo<ChartOptions<'bar'>>(
@@ -81,8 +86,16 @@ export const BarChart = ({
           },
         },
         gymLabels: {
-          labels:
-            activeValue > 0
+          labels: labelValues
+            ? data.map((point, index) => ({
+                datasetIndex: 0,
+                index,
+                text: format ? format(point.value) : String(point.value),
+                color: CHART_MUTED,
+                offsetY: -8,
+                align: 'center' as const,
+              }))
+            : activeValue > 0
               ? [
                   {
                     datasetIndex: 0,
@@ -92,7 +105,7 @@ export const BarChart = ({
                       : String(activeValue),
                     color: CHART_PRIMARY,
                     offsetY: -8,
-                    align: 'center',
+                    align: 'center' as const,
                   },
                 ]
               : [],
@@ -117,7 +130,7 @@ export const BarChart = ({
         },
       },
     }),
-    [format, maxValue, activeIndex, activeValue],
+    [format, maxValue, activeIndex, activeValue, data, labelValues],
   )
 
   return (

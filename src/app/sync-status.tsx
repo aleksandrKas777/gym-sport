@@ -8,15 +8,16 @@ import {
 } from 'lucide-react'
 import { useOnlineStatus } from '@/hooks/use-online-status'
 import { countPendingChanges } from '@/lib/db/repositories'
+import { zonedFromInstant } from '@/lib/datetime'
 import { useSyncStore } from '@/stores/useSyncStore'
 import { cn } from '@/lib/utils'
 
 const formatTime = (iso: string | null): string => {
   if (!iso) return ''
-  return new Intl.DateTimeFormat('ru-RU', {
+  return zonedFromInstant(iso).toLocaleString('ru-RU', {
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(iso))
+  })
 }
 
 export const SyncStatus = ({ className }: { className?: string }) => {

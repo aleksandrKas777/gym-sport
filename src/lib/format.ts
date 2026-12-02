@@ -1,3 +1,9 @@
+import {
+  currentPlainDate,
+  daysBetween,
+  plainDateFromInstant,
+} from './datetime'
+
 const ruNumber = new Intl.NumberFormat('ru-RU')
 
 export const formatNumber = (value: number): string => {
@@ -37,33 +43,26 @@ const SHORT_MONTHS = [
 
 /** ISO-дата → «22 ноя» в локальном часовом поясе. */
 export const formatShortDate = (iso: string): string => {
-  const date = new Date(iso)
-  return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`
+  const date = plainDateFromInstant(iso)
+  return `${date.day} ${SHORT_MONTHS[date.month - 1]}`
 };
 
 export const formatLongDate = (iso: string): string => {
-  return new Intl.DateTimeFormat('ru-RU', {
+  const date = plainDateFromInstant(iso)
+  return date.toLocaleString('ru-RU', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
-  }).format(new Date(iso))
+  })
 };
 
 /** «сегодня», «вчера», «3 дня назад», «2 нед. назад». */
 export const formatRelativeDate = (
   iso: string,
-  base = new Date(),
+  base = currentPlainDate(),
 ): string => {
-  const date = new Date(iso)
-  const today = new Date(base.getFullYear(), base.getMonth(), base.getDate())
-  const target = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-  )
-  const days = Math.round(
-    (today.getTime() - target.getTime()) / 86_400_000,
-  )
+  const target = plainDateFromInstant(iso)
+  const days = daysBetween(target, base)
 
   if (days <= 0) return 'сегодня'
   if (days === 1) return 'вчера'

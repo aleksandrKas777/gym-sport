@@ -39,6 +39,7 @@ import {
   formatClock,
   formatLongDate,
 } from '@/lib/format'
+import { instantFrom, nowMilliseconds } from '@/lib/datetime'
 import { runSync } from '@/lib/sync/engine'
 import type {
   Exercise,
@@ -102,12 +103,15 @@ export const WorkoutPage = () => {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [groupFilter, setGroupFilter] = useState<string | 'all'>('all')
-  const [now, setNow] = useState(() => Date.now())
+  const [now, setNow] = useState(() => nowMilliseconds())
 
   const restId = rest?.exerciseId
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 1000)
+    const interval = window.setInterval(
+      () => setNow(nowMilliseconds()),
+      1000,
+    )
     return () => window.clearInterval(interval)
   }, [])
 
@@ -136,7 +140,13 @@ export const WorkoutPage = () => {
   )
 
   const elapsed = workout
-    ? Math.max(0, Math.round((now - new Date(workout.startedAt).getTime()) / 1000))
+    ? Math.max(
+        0,
+        Math.round(
+          (now - instantFrom(workout.startedAt).epochMilliseconds) /
+            1000,
+        ),
+      )
     : 0
 
   const filteredExercises = useMemo(() => {

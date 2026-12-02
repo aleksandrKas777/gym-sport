@@ -17,6 +17,8 @@
 
 ### Команды
 
+Требуется Node.js 26 (`.nvmrc`): `nvm use`.
+
 ```bash
 pnpm install
 pnpm dev          # http://localhost:5173

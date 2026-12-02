@@ -6,6 +6,7 @@ import {
   readEntityRecord,
 } from '@/lib/db/repositories'
 import { db } from '@/lib/db/db'
+import { nowIso } from '@/lib/datetime'
 import type {
   ExerciseRecord,
   MuscleGroupRecord,
@@ -230,7 +231,7 @@ const run = async (options: {
       ? 0
       : await pullUpdates(config.endpoint, config.token, Boolean(options.full))
 
-    const syncedAt = new Date().toISOString()
+    const syncedAt = nowIso()
     await setLastSyncedAt(syncedAt)
     store.markSynced(syncedAt)
     store.setPending(await countPendingChanges())
