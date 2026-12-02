@@ -98,14 +98,14 @@ export const ExerciseCard = ({
 
       <div
         className={cn(
-          'grid gap-1.5 py-0.5 text-[10.5px] font-semibold tracking-[0.08em] text-subtle uppercase',
+          'grid gap-1 py-0.5 text-[10.5px] font-semibold tracking-[0.08em] text-subtle uppercase',
           exercise.loadType === 'duration'
             ? hasRemove
-              ? 'grid-cols-[18px_minmax(0,1fr)_44px_44px]'
-              : 'grid-cols-[18px_minmax(0,1fr)_44px]'
+              ? 'grid-cols-[18px_minmax(0,1fr)_40px_40px]'
+              : 'grid-cols-[18px_minmax(0,1fr)_40px]'
             : hasRemove
-              ? 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_44px_44px]'
-              : 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_44px]',
+              ? 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_40px_40px]'
+              : 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_40px]',
         )}
       >
         <span className="text-center">#</span>

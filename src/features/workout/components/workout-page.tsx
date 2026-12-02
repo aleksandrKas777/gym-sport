@@ -403,10 +403,12 @@ export const WorkoutPage = () => {
                         exercise={exercise}
                         added={addedIds.has(exercise.id)}
                         hint={
-                          lastPerformances[exercise.id]
-                            ? `${lastPerformances[exercise.id].relative} · ${lastPerformances[exercise.id].topSet}`
-                            : undefined
+                          lastPerformances[exercise.id]?.topSet
                         }
+                        hintRelative={
+                          lastPerformances[exercise.id]?.relative
+                        }
+                        hintTone={lastPerformances[exercise.id]?.tone}
                         onClick={() => addExercise(exercise)}
                       />
                     ))}

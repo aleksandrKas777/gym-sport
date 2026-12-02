@@ -5,11 +5,14 @@ import {
   formatWeight,
 } from '@/lib/format'
 import {
+  currentPlainDate,
   dayKey,
+  daysBetween,
   instantFrom,
   monthStartIso,
   nextMonthStartIso,
   nowIso,
+  plainDateFromInstant,
   plainDateFromKey,
   startOfDayIso,
 } from '@/lib/datetime'
@@ -88,6 +91,19 @@ const setValueLabel = (
   if (loadType === 'duration') return formatClock(set.reps)
   if (loadType === 'bodyweight') return `${set.reps} повторений`
   return `${formatWeight(set.weight)} кг × ${set.reps}`
+}
+
+const performanceTone = (
+  startedAt: string,
+): ExercisePerformanceHint['tone'] => {
+  const days = daysBetween(
+    plainDateFromInstant(startedAt),
+    currentPlainDate(),
+  )
+  if (days < 7) return 'fresh'
+  if (days < 21) return 'recent'
+  if (days < 30) return 'stale'
+  return 'muted'
 }
 
 const toExerciseView = (
@@ -904,6 +920,7 @@ export const listLastPerformances = async (
     result[entry.id] = {
       relative: entry.performance.relative,
       topSet: setValueLabel(loadType, top),
+      tone: performanceTone(entry.performance.startedAt),
     }
   }
 
@@ -979,8 +996,14 @@ export const getExercisePerformanceHistory = async (
 
     byDate.set(key, {
       iso: workout.startedAt,
-      weight: Math.max(existing?.weight ?? 0, bestWeight.weight),
-      reps: Math.max(existing?.reps ?? 0, bestReps.reps),
+      weight:
+        existing === undefined
+          ? bestWeight.weight
+          : Math.max(existing.weight, bestWeight.weight),
+      reps:
+        existing === undefined
+          ? bestReps.reps
+          : Math.max(existing.reps, bestReps.reps),
     })
   }
 
@@ -1150,9 +1173,12 @@ export const getWorkoutVolume = async (
   const activeSets = sets.filter((set) => set.deletedAt === null)
 
   return {
-    volumeKg: activeSets
-      .filter((set) => set.done)
-      .reduce((sum, set) => sum + set.weight * set.reps, 0),
+    volumeKg: Math.max(
+      0,
+      activeSets
+        .filter((set) => set.done)
+        .reduce((sum, set) => sum + set.weight * set.reps, 0),
+    ),
     doneSets: activeSets.filter((set) => set.done).length,
     totalSets: activeSets.length,
   }

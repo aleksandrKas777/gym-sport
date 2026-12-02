@@ -28,14 +28,14 @@ export const SetRow = ({
   return (
     <div
       className={cn(
-        'grid items-center gap-1.5',
+        'grid items-center gap-1',
         isDuration
           ? hasRemove
-            ? 'grid-cols-[18px_minmax(0,1fr)_44px_44px]'
-            : 'grid-cols-[18px_minmax(0,1fr)_44px]'
+            ? 'grid-cols-[18px_minmax(0,1fr)_40px_40px]'
+            : 'grid-cols-[18px_minmax(0,1fr)_40px]'
           : hasRemove
-            ? 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_44px_44px]'
-            : 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_44px]',
+            ? 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_40px_40px]'
+            : 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_40px]',
       )}
     >
       <span
@@ -62,10 +62,12 @@ export const SetRow = ({
           <NumberStepper
             value={set.weight}
             step={2.5}
+            min={-500}
             max={500}
             size="sm"
             format={formatWeight}
             label={`вес, подход ${index}`}
+            allowNegative
             className={set.done ? 'opacity-55' : undefined}
             onChange={(weight) => onChange({ weight })}
           />
@@ -90,7 +92,7 @@ export const SetRow = ({
         variant={set.done ? 'default' : 'secondary'}
         onClick={onToggle}
         className={cn(
-          'size-11 rounded-[12px] shadow-none',
+          'size-10 rounded-[12px] shadow-none',
           set.done
             ? 'border-primary bg-primary text-primary-foreground'
             : 'border-border bg-secondary text-transparent hover:border-primary/35 hover:bg-secondary hover:text-primary/35',
@@ -102,7 +104,7 @@ export const SetRow = ({
         <IconButton
           label={`Удалить подход ${index}`}
           variant="ghost"
-          size="icon-sm"
+          size="icon-xs"
           className="text-subtle hover:text-danger"
           onClick={onRemove}
         >

@@ -145,7 +145,7 @@ export const workoutSetRecordSchema = z
     id: z.string().min(1),
     workoutExerciseId: z.string().min(1),
     position: z.number().int().min(0),
-    weight: z.number().min(0),
+    weight: z.number().min(-500),
     reps: z.number().int().min(0),
     done: z.boolean(),
     previous: z.string().nullable(),

@@ -189,7 +189,9 @@ export const ExerciseProgressCard = () => {
         <div
           className={cn(
             'grid gap-2.5 border-t border-border pt-2.75',
-            best.metric === 'weight' ? 'grid-cols-2' : 'grid-cols-1',
+            best.metric === 'weight' && best.weight > 0
+              ? 'grid-cols-2'
+              : 'grid-cols-1',
           )}
         >
           <div className="flex flex-col gap-0.5">
@@ -204,7 +206,7 @@ export const ExerciseProgressCard = () => {
                   : `${best.reps} повторений`}
             </span>
           </div>
-          {best.metric === 'weight' ? (
+          {best.metric === 'weight' && best.weight > 0 ? (
             <div className="flex flex-col gap-0.5 border-l border-border pl-3">
               <span className="text-[10.5px] font-semibold tracking-[0.07em] text-subtle uppercase">
                 Расчётный 1ПМ

@@ -353,12 +353,8 @@ export const ExercisesPage = () => {
     }
   }
 
-  const hintFor = (exercise: Exercise): string => {
-    const hint = lastPerformances[exercise.id]
-    return hint
-      ? `Последний раз: ${hint.relative} · ${hint.topSet}`
-      : 'Ещё не выполнял'
-  }
+  const hintFor = (exercise: Exercise): string =>
+    lastPerformances[exercise.id]?.topSet ?? 'Ещё не выполнял'
 
   const handleDeleteExercise = async () => {
     if (!exerciseToDelete) return
@@ -451,6 +447,10 @@ export const ExercisesPage = () => {
                           key={exercise.id}
                           exercise={exercise}
                           hint={hintFor(exercise)}
+                          hintRelative={
+                            lastPerformances[exercise.id]?.relative
+                          }
+                          hintTone={lastPerformances[exercise.id]?.tone}
                           onClick={() => setSelectedId(exercise.id)}
                         />
                       ))}

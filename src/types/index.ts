@@ -44,9 +44,16 @@ export type LastExercisePerformance = {
   }>
 }
 
+export type ExercisePerformanceTone =
+  | 'fresh'
+  | 'recent'
+  | 'stale'
+  | 'muted'
+
 export type ExercisePerformanceHint = {
   relative: string
   topSet: string
+  tone: ExercisePerformanceTone
 }
 
 export type ExercisePerformanceHistory = {

@@ -1,5 +1,5 @@
 import { Check, ChevronRight, Dumbbell } from 'lucide-react'
-import type { Exercise } from '@/types'
+import type { Exercise, ExercisePerformanceTone } from '@/types'
 import { exerciseLoadTypeLabel } from '@/lib/db/schema'
 import { cn } from '@/lib/utils'
 
@@ -7,6 +7,8 @@ export type ExerciseRowProps = {
   exercise: Exercise
   added?: boolean
   hint?: string
+  hintRelative?: string
+  hintTone?: ExercisePerformanceTone
   onClick?: () => void
   className?: string
 }
@@ -15,6 +17,8 @@ export const ExerciseRow = ({
   exercise,
   added = false,
   hint,
+  hintRelative,
+  hintTone,
   onClick,
   className,
 }: ExerciseRowProps) => {
@@ -37,7 +41,22 @@ export const ExerciseRow = ({
         <span className="truncate text-[12.5px] text-subtle">
           {exercise.muscle} · {exerciseLoadTypeLabel(exercise.loadType)}
         </span>
-        {hint ? (
+        {hintRelative ? (
+          <span className="truncate text-[11.5px] text-subtle/80">
+            Выполнялось{' '}
+            <span
+              className={cn(
+                hintTone === 'fresh' && 'text-success',
+                hintTone === 'recent' && 'text-warning',
+                hintTone === 'stale' && 'text-danger',
+                hintTone === 'muted' && 'text-subtle',
+              )}
+            >
+              {hintRelative}
+            </span>
+            {hint ? ` · ${hint}` : ''}
+          </span>
+        ) : hint ? (
           <span className="truncate text-[11.5px] text-subtle/80">
             {hint}
           </span>
