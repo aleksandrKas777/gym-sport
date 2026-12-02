@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export type PageHeaderProps = {
-  eyebrow: string
   title: string
   action?: ReactNode
   children?: ReactNode
@@ -10,7 +9,6 @@ export type PageHeaderProps = {
 }
 
 export const PageHeader = ({
-  eyebrow,
   title,
   action,
   children,
@@ -25,8 +23,7 @@ export const PageHeader = ({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="eyebrow">{eyebrow}</p>
-          <h1 className="mt-0.5 text-[22px] leading-tight font-bold tracking-[-0.02em]">
+          <h1 className="mt-0.5 text-[24px] leading-tight font-bold tracking-[-0.02em]">
             {title}
           </h1>
         </div>

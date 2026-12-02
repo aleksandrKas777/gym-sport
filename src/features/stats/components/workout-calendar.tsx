@@ -4,10 +4,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   BottomSheet,
   Card,
+  ConfirmDialog,
   IconButton,
   SectionHead,
   WorkoutDetailsContent,
 } from '@/components'
+import { toast } from 'sonner'
 import {
   currentPlainDate,
   plainDateFromKey,
@@ -17,6 +19,7 @@ import {
   getLatestWorkoutStartedAt,
   listWorkoutCalendar,
   listWorkoutDetailsByDay,
+  removeSet,
 } from '@/lib/db/repositories'
 import { cn } from '@/lib/utils'
 
@@ -87,6 +90,7 @@ export const WorkoutCalendar = () => {
     [],
   )
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
+  const [pendingSetId, setPendingSetId] = useState<string | null>(null)
   const dayDetails = useLiveQuery(
     () =>
       selectedDay
@@ -102,6 +106,19 @@ export const WorkoutCalendar = () => {
 
   const todayKey = currentPlainDate().toString()
   const totalWorkouts = days.reduce((sum, day) => sum + day.count, 0)
+
+  const handleRemoveSet = async () => {
+    if (!pendingSetId) return
+    try {
+      await removeSet(pendingSetId)
+      toast.success('Подход удалён')
+    } catch (cause) {
+      toast.error('Не удалось удалить подход', {
+        description:
+          cause instanceof Error ? cause.message : 'Неизвестная ошибка',
+      })
+    }
+  }
 
   return (
     <Card className="gap-2.5 p-3">
@@ -139,7 +156,7 @@ export const WorkoutCalendar = () => {
           {WEEKDAYS.map((day) => (
             <span
               key={day}
-              className="text-center text-[10px] font-medium text-subtle"
+              className="text-center text-[11.5px] font-medium text-subtle"
             >
               {day}
             </span>
@@ -179,7 +196,7 @@ export const WorkoutCalendar = () => {
                       )}.${month.year}`
                 }
                 className={cn(
-                  'relative flex aspect-square w-full items-center justify-center rounded-[8px] border border-transparent text-[13px] font-medium',
+                  'relative flex aspect-square w-full items-center justify-center rounded-[8px] border border-transparent text-[14.5px] font-medium',
                   count > 0
                     ? 'cursor-pointer border-primary/45 bg-primary/20 font-semibold text-primary transition-colors hover:bg-primary/30'
                     : 'text-muted-foreground',
@@ -206,11 +223,11 @@ export const WorkoutCalendar = () => {
         }
       >
         {dayDetails === undefined ? (
-          <p className="py-4 text-center text-[11px] text-subtle">
+          <p className="py-4 text-center text-[12.5px] text-subtle">
             Загружаем тренировку…
           </p>
         ) : dayDetails.length === 0 ? (
-          <p className="py-4 text-center text-[11px] text-subtle">
+          <p className="py-4 text-center text-[12.5px] text-subtle">
             За этот день тренировок не найдено.
           </p>
         ) : (
@@ -220,12 +237,27 @@ export const WorkoutCalendar = () => {
                 {index > 0 ? (
                   <div className="border-t border-border" />
                 ) : null}
-                <WorkoutDetailsContent details={details} />
+                <WorkoutDetailsContent
+                  details={details}
+                  onRemoveSet={setPendingSetId}
+                />
               </div>
             ))}
           </div>
         )}
       </BottomSheet>
+
+      <ConfirmDialog
+        open={pendingSetId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingSetId(null)
+        }}
+        title="Удалить подход?"
+        description="Подход исчезнет из тренировки и статистики."
+        confirmLabel="Удалить"
+        tone="danger"
+        onConfirm={handleRemoveSet}
+      />
     </Card>
   )
 }

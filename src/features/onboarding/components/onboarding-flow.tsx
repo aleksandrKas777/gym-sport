@@ -116,10 +116,10 @@ export const OnboardingFlow = () => {
             G
           </span>
           <div className="flex flex-col gap-1">
-            <h1 className="text-[26px] leading-tight font-bold tracking-[-0.03em]">
+            <h1 className="text-[28px] leading-tight font-bold tracking-[-0.03em]">
               GYM
             </h1>
-            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+            <p className="text-[14px] leading-relaxed text-muted-foreground">
               Дневник тренировок, который работает офлайн и синхронизируется
               с твоей Google Таблицей.
             </p>
@@ -130,7 +130,7 @@ export const OnboardingFlow = () => {
           <Card className="gap-4 p-4">
             <div className="flex items-center gap-2">
               <Cloud size={17} className="text-primary" />
-              <h2 className="text-[15px] font-semibold">
+              <h2 className="text-[16.5px] font-semibold">
                 Подключение к таблице
               </h2>
             </div>
@@ -147,7 +147,7 @@ export const OnboardingFlow = () => {
                 autoComplete="off"
                 spellCheck={false}
               />
-              <span className="text-[10.5px] leading-relaxed text-subtle">
+              <span className="text-[12px] leading-relaxed text-subtle">
                 Это ссылка на Apps Script, привязанный к таблице. Обычная
                 ссылка вида docs.google.com не подойдёт.
               </span>
@@ -169,7 +169,7 @@ export const OnboardingFlow = () => {
             </div>
 
             {error ? (
-              <p className="rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
+              <p className="rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] leading-relaxed text-danger">
                 {error}
               </p>
             ) : null}
@@ -180,10 +180,10 @@ export const OnboardingFlow = () => {
             </Button>
 
             <details className="rounded-[12px] border border-border bg-secondary/40 px-3 py-2.5">
-              <summary className="cursor-pointer text-[11.5px] font-semibold text-muted-foreground">
+              <summary className="cursor-pointer text-[13px] font-semibold text-muted-foreground">
                 Как получить URL и токен
               </summary>
-              <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-4 text-[10.5px] leading-relaxed text-subtle">
+              <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-4 text-[12px] leading-relaxed text-subtle">
                 <li>Создай пустую Google Таблицу.</li>
                 <li>
                   Открой Extensions → Apps Script и вставь файлы из папки
@@ -205,7 +205,7 @@ export const OnboardingFlow = () => {
             <button
               type="button"
               onClick={() => void handleSkip()}
-              className="text-[11px] font-medium text-subtle underline-offset-2 transition-colors hover:text-foreground hover:underline"
+              className="text-[12.5px] font-medium text-subtle underline-offset-2 transition-colors hover:text-foreground hover:underline"
             >
               Продолжить без синхронизации
             </button>
@@ -218,8 +218,8 @@ export const OnboardingFlow = () => {
               size={26}
               className="animate-spin text-primary"
             />
-            <p className="text-[13px] font-semibold">Проверяем таблицу…</p>
-            <p className="text-[11px] text-subtle">
+            <p className="text-[14.5px] font-semibold">Проверяем таблицу…</p>
+            <p className="text-[12.5px] text-subtle">
               Обычно это занимает 1–3 секунды.
             </p>
           </Card>
@@ -232,12 +232,12 @@ export const OnboardingFlow = () => {
                 <Database size={18} />
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <h2 className="text-[15px] font-semibold">
+                <h2 className="text-[16.5px] font-semibold">
                   {check.mode === 'init'
                     ? 'Таблица пустая'
                     : 'В таблице уже есть данные'}
                 </h2>
-                <p className="text-[11px] leading-relaxed text-subtle">
+                <p className="text-[12.5px] leading-relaxed text-subtle">
                   {check.mode === 'init'
                     ? 'Создадим структуру и загрузим стартовый каталог упражнений.'
                     : 'Загрузим записи в приложение. Локальные черновики будут заменены данными таблицы.'}
@@ -247,7 +247,7 @@ export const OnboardingFlow = () => {
 
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-[11px] border border-border bg-secondary px-3 py-2">
-                <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
+                <span className="text-[10.5px] font-semibold tracking-[0.07em] text-subtle uppercase">
                   Упражнения
                 </span>
                 <strong className="tabular block text-sm">
@@ -255,7 +255,7 @@ export const OnboardingFlow = () => {
                 </strong>
               </div>
               <div className="rounded-[11px] border border-border bg-secondary px-3 py-2">
-                <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
+                <span className="text-[10.5px] font-semibold tracking-[0.07em] text-subtle uppercase">
                   Тренировки
                 </span>
                 <strong className="tabular block text-sm">
@@ -263,7 +263,7 @@ export const OnboardingFlow = () => {
                 </strong>
               </div>
               <div className="rounded-[11px] border border-border bg-secondary px-3 py-2">
-                <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
+                <span className="text-[10.5px] font-semibold tracking-[0.07em] text-subtle uppercase">
                   Упражнения в тренировках
                 </span>
                 <strong className="tabular block text-sm">
@@ -271,7 +271,7 @@ export const OnboardingFlow = () => {
                 </strong>
               </div>
               <div className="rounded-[11px] border border-border bg-secondary px-3 py-2">
-                <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
+                <span className="text-[10.5px] font-semibold tracking-[0.07em] text-subtle uppercase">
                   Подходы
                 </span>
                 <strong className="tabular block text-sm">
@@ -288,7 +288,7 @@ export const OnboardingFlow = () => {
             ) : null}
 
             {error ? (
-              <p className="rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
+              <p className="rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] leading-relaxed text-danger">
                 {error}
               </p>
             ) : null}
@@ -322,16 +322,16 @@ export const OnboardingFlow = () => {
               size={26}
               className="animate-spin text-primary"
             />
-            <p className="text-[13px] font-semibold">
+            <p className="text-[14.5px] font-semibold">
               {progress || 'Подключаемся…'}
             </p>
-            <p className="text-[11px] text-subtle">
+            <p className="text-[12.5px] text-subtle">
               Не закрывай приложение.
             </p>
           </Card>
         ) : null}
 
-        <p className="text-center text-[10px] leading-relaxed text-subtle">
+        <p className="text-center text-[11.5px] leading-relaxed text-subtle">
           Данные хранятся в браузере и в твоей Google Таблице. Приложение не
           отправляет их на сторонние серверы.
         </p>

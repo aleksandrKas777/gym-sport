@@ -55,7 +55,7 @@ const gymLabelsPlugin: Plugin = {
       let x = element.x
 
       ctx.save()
-      ctx.font = '700 10.5px ui-sans-serif, system-ui, sans-serif'
+      ctx.font = '700 12px ui-sans-serif, system-ui, sans-serif'
       ctx.fillStyle = label.color ?? '#d7ff3e'
       ctx.textAlign = align
 

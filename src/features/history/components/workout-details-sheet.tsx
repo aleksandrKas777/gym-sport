@@ -11,12 +11,14 @@ export type WorkoutDetailsSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   details: WorkoutDetails | null | undefined
+  onRemoveSet?: (setId: string) => void
 }
 
 export const WorkoutDetailsSheet = ({
   open,
   onOpenChange,
   details,
+  onRemoveSet,
 }: WorkoutDetailsSheetProps) => {
   return (
     <BottomSheet
@@ -28,13 +30,16 @@ export const WorkoutDetailsSheet = ({
       }
     >
       {details ? (
-        <WorkoutDetailsContent details={details} />
+        <WorkoutDetailsContent
+          details={details}
+          onRemoveSet={onRemoveSet}
+        />
       ) : details === null ? (
-        <p className="py-4 text-center text-[11px] text-subtle">
+        <p className="py-4 text-center text-[12.5px] text-subtle">
           Тренировка не найдена.
         </p>
       ) : (
-        <p className="py-4 text-center text-[11px] text-subtle">
+        <p className="py-4 text-center text-[12.5px] text-subtle">
           Загружаем тренировку…
         </p>
       )}

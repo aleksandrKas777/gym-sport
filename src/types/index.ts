@@ -50,12 +50,17 @@ export type ExercisePerformanceHint = {
 }
 
 export type ExercisePerformanceHistory = {
-  metric: 'weight' | 'reps'
+  metric: 'weight' | 'reps' | 'duration'
   points: ChartPoint[]
 }
 
+export type ExerciseHistoryRange = {
+  from?: Temporal.PlainDate
+  to?: Temporal.PlainDate
+}
+
 export type ExerciseBestResult = {
-  metric: 'weight' | 'reps'
+  metric: 'weight' | 'reps' | 'duration'
   weight: number
   reps: number
   date: string
@@ -79,6 +84,7 @@ export type WorkoutHistoryItem = {
   relative: string
   durationSec: number
   exerciseCount: number
+  muscleGroups: string[]
   doneSets: number
 }
 

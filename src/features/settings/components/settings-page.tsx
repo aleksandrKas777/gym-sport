@@ -195,7 +195,6 @@ export const SettingsPage = () => {
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
       <PageHeader
-        eyebrow="Приложение"
         title="Настройки"
         action={
           <span className="grid size-9 place-items-center rounded-[11px] border border-border bg-secondary text-muted-foreground">
@@ -213,10 +212,10 @@ export const SettingsPage = () => {
                   <Cloud size={17} />
                 </span>
                 <div className="flex flex-col">
-                  <span className="text-[13.5px] font-semibold">
+                  <span className="text-[15px] font-semibold">
                     Google Таблица
                   </span>
-                  <span className="text-[10.5px] text-subtle">
+                  <span className="text-[12px] text-subtle">
                     {config ? 'Подключена' : 'Не подключена'}
                   </span>
                 </div>
@@ -233,13 +232,13 @@ export const SettingsPage = () => {
 
             {config ? (
               <div className="flex flex-col gap-2 rounded-[12px] border border-border bg-secondary/50 px-3 py-2.5">
-                <span className="text-[9px] font-semibold tracking-[0.08em] text-subtle uppercase">
+                <span className="text-[10.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
                   URL веб-приложения
                 </span>
-                <span className="truncate font-mono text-[10.5px] text-muted-foreground">
+                <span className="truncate font-mono text-[12px] text-muted-foreground">
                   {config.endpoint}
                 </span>
-                <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-[10.5px]">
+                <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-[12px]">
                   <span className="text-subtle">
                     Подключено: {formatDateTime(connectedAt)}
                   </span>
@@ -247,12 +246,12 @@ export const SettingsPage = () => {
                     Не отправлено: {pending}
                   </span>
                 </div>
-                <span className="text-[10.5px] text-subtle">
+                <span className="text-[12px] text-subtle">
                   Последняя синхронизация: {formatDateTime(lastSyncedAt)}
                 </span>
               </div>
             ) : (
-              <p className="text-[11.5px] leading-relaxed text-subtle">
+              <p className="text-[13px] leading-relaxed text-subtle">
                 Укажи URL Apps Script и токен, чтобы тренировки сохранялись
                 в твоей таблице и подтягивались на других устройствах.
               </p>
@@ -264,6 +263,7 @@ export const SettingsPage = () => {
                   <>
                     <Button
                       variant="secondary"
+                      size="sm"
                       onClick={() => void handleSync()}
                       disabled={busy || status === 'syncing'}
                     >
@@ -274,7 +274,11 @@ export const SettingsPage = () => {
                       )}
                       Синхронизировать
                     </Button>
-                    <Button variant="secondary" onClick={startEditing}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={startEditing}
+                    >
                       <Database size={15} />
                       Сменить таблицу
                     </Button>
@@ -330,19 +334,19 @@ export const SettingsPage = () => {
               </div>
 
               {error ? (
-                <p className="rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
+                <p className="rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] leading-relaxed text-danger">
                   {error}
                 </p>
               ) : null}
 
               {check ? (
                 <div className="flex flex-col gap-2 rounded-[12px] border border-primary/25 bg-primary/6 px-3 py-2.5">
-                  <span className="text-[11.5px] font-semibold text-primary">
+                  <span className="text-[13px] font-semibold text-primary">
                     {check.mode === 'init'
                       ? 'Таблица пустая — создадим структуру'
                       : 'Таблица заполнена — данные загрузим'}
                   </span>
-                  <span className="text-[10.5px] text-subtle">
+                  <span className="text-[12px] text-subtle">
                     Упражнений: {check.data.counts.exercises}, тренировок:{' '}
                     {check.data.counts.workouts}, подходов:{' '}
                     {check.data.counts.sets}
@@ -353,6 +357,7 @@ export const SettingsPage = () => {
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={() => void handleCheck()}
                   disabled={busy}
                 >
@@ -364,6 +369,7 @@ export const SettingsPage = () => {
                   Проверить
                 </Button>
                 <Button
+                  size="sm"
                   onClick={() => void handleConnect()}
                   disabled={busy || !check}
                 >
@@ -413,7 +419,7 @@ export const SettingsPage = () => {
             ) : null}
           </Card>
 
-          <p className="px-1 text-center text-[10px] leading-relaxed text-subtle">
+          <p className="px-1 text-center text-[11.5px] leading-relaxed text-subtle">
             GYM · PWA · данные в IndexedDB и Google Sheets
           </p>
         </div>

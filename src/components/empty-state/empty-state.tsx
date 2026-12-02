@@ -28,9 +28,9 @@ export const EmptyState = ({
           {icon}
         </div>
       ) : null}
-      <p className="text-[13.5px] font-semibold">{title}</p>
+      <p className="text-[15px] font-semibold">{title}</p>
       {description ? (
-        <p className="max-w-60 text-[11.5px] leading-relaxed text-subtle">
+        <p className="max-w-60 text-[13px] leading-relaxed text-subtle">
           {description}
         </p>
       ) : null}

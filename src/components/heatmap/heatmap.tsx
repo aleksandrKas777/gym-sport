@@ -83,8 +83,8 @@ export const Heatmap = ({ weeks, className }: HeatmapProps) => {
           titleColor: '#f5f7fa',
           bodyColor: '#9aa1ac',
           displayColors: false,
-          titleFont: { family: chartFont.family, size: 10, weight: 600 },
-          bodyFont: { family: chartFont.family, size: 11 },
+          titleFont: { family: chartFont.family, size: 11, weight: 600 },
+          bodyFont: { family: chartFont.family, size: 12 },
           callbacks: {
             title: (items: TooltipItem<'matrix'>[]) => {
               const point = items[0]?.raw as MatrixPoint | undefined
@@ -129,7 +129,7 @@ export const Heatmap = ({ weeks, className }: HeatmapProps) => {
         options={options}
         height={148}
       />
-      <div className="flex items-center gap-1 text-[9.5px] text-subtle">
+      <div className="flex items-center gap-1 text-[11px] text-subtle">
         <span className="mr-0.75">Меньше</span>
         {LEVELS.map((level) => (
           <span

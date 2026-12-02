@@ -19,7 +19,7 @@ export const Chip = ({
       type={type}
       aria-pressed={selected}
       className={cn(
-        'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-medium whitespace-nowrap transition-colors',
+        'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium whitespace-nowrap transition-colors',
         selected
           ? 'border-primary bg-primary font-semibold text-primary-foreground'
           : 'border-border bg-secondary text-muted-foreground hover:border-input hover:text-foreground',

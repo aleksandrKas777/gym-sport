@@ -1,56 +1,43 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
 import {
   BarChart,
   Card,
-  IconButton,
+  Chip,
   PageHeader,
   SectionHead,
-  SegmentedControl,
 } from '@/components'
-import { getStatsData } from '@/lib/db/stats'
-import type { Period } from '@/types'
+import { getStatsData, listWorkoutYears } from '@/lib/db/stats'
+import { currentPlainDate } from '@/lib/datetime'
 import { ExerciseProgressCard } from './exercise-progress-card'
 import { WorkoutCalendar } from './workout-calendar'
 
-const PERIOD_OPTIONS: { value: Period; label: string }[] = [
-  { value: 'week', label: 'Неделя' },
-  { value: 'month', label: 'Месяц' },
-  { value: 'year', label: 'Год' },
-]
-
 export const StatsPage = () => {
-  const [period, setPeriod] = useState<Period>('week')
-  const data = useLiveQuery(() => getStatsData(period), [period])
+  const years = useLiveQuery(
+    () => listWorkoutYears(),
+    [],
+    [] as number[],
+  )
+  const [selectedYear, setSelectedYear] = useState<number | null>(null)
+  const activeYear =
+    selectedYear !== null && years.includes(selectedYear)
+      ? selectedYear
+      : (years[0] ?? currentPlainDate().year)
+  const data = useLiveQuery(
+    () => getStatsData(activeYear),
+    [activeYear],
+  )
 
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
-      <PageHeader
-        eyebrow="Статистика"
-        title="Прогресс"
-        action={
-          <IconButton
-            label="Выбрать дату"
-            variant="secondary"
-            size="icon"
-          >
-            <CalendarDays size={18} />
-          </IconButton>
-        }
-      >
-        <SegmentedControl
-          options={PERIOD_OPTIONS}
-          value={period}
-          onChange={setPeriod}
-        />
-      </PageHeader>
+      <PageHeader title="Прогресс" />
 
       <div className="scroll-y min-h-0 flex-1">
         {!data ? (
           <Card className="mx-4 mt-2 flex-row items-center justify-center gap-2 py-8">
             <LoaderCircle size={18} className="animate-spin text-primary" />
-            <span className="text-[12px] text-subtle">
+            <span className="text-[13.5px] text-subtle">
               Считаем статистику…
             </span>
           </Card>
@@ -61,16 +48,44 @@ export const StatsPage = () => {
                 title={data.barTitle}
                 subtitle="Количество тренировок"
               />
-              <BarChart
-                data={data.bars}
-                height={148}
-                highlight={null}
-                labelValues
-                format={(value) => String(Math.round(value))}
-              />
-              <p className="-mt-0.5 text-center text-[10px] text-subtle">
-                {data.barsCaption}
-              </p>
+
+              {years.length === 1 ? (
+                <span className="text-[13.5px] font-semibold text-muted-foreground">
+                  Год: {years[0]}
+                </span>
+              ) : years.length > 1 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {years.map((year) => (
+                    <Chip
+                      key={year}
+                      selected={year === activeYear}
+                      onClick={() => setSelectedYear(year)}
+                    >
+                      {year}
+                    </Chip>
+                  ))}
+                </div>
+              ) : null}
+
+              {data.hasData ? (
+                <BarChart
+                  data={data.bars}
+                  height={148}
+                  highlight={null}
+                  labelValues
+                  format={(value) => String(Math.round(value))}
+                />
+              ) : (
+                <p className="py-4 text-center text-[12.5px] text-subtle">
+                  За этот год тренировок не было.
+                </p>
+              )}
+
+              {data.hasData ? (
+                <p className="-mt-0.5 text-center text-[11.5px] text-subtle">
+                  {data.barsCaption}
+                </p>
+              ) : null}
             </Card>
 
             <ExerciseProgressCard />

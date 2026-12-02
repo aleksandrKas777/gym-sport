@@ -1,9 +1,6 @@
 import { Trash2 } from 'lucide-react'
 import { IconButton } from '@/components'
-import {
-  formatShortDate,
-  formatWorkoutDuration,
-} from '@/lib/format'
+import { formatShortDate } from '@/lib/format'
 import type { WorkoutHistoryItem } from '@/types'
 
 export type WorkoutHistoryRowProps = {
@@ -24,17 +21,13 @@ export const WorkoutHistoryRow = ({
         className="flex min-w-0 flex-1 flex-col gap-1 text-left"
         onClick={onOpen}
       >
-        <span className="flex items-baseline gap-2">
-          <span className="tabular text-[12.5px] font-semibold">
-            {formatShortDate(item.startedAt)}
-          </span>
-          <span className="text-[10.5px] text-subtle">
-            {item.relative}
-          </span>
+        <span className="tabular text-[14px] font-semibold">
+          {formatShortDate(item.startedAt)}
         </span>
-        <span className="text-[10.5px] leading-relaxed text-subtle">
-          {item.exerciseCount} упражн. · {item.doneSets} подх. ·{' '}
-          {formatWorkoutDuration(item.durationSec)}
+        <span className="text-[12.5px] leading-relaxed text-subtle">
+          {item.muscleGroups.length > 0
+            ? item.muscleGroups.join(' · ')
+            : 'Без групп'}
         </span>
       </button>
       <IconButton

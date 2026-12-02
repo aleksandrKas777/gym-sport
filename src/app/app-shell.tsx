@@ -87,21 +87,21 @@ export const AppShell = () => {
             G
           </span>
           <div className="flex flex-col gap-0.5">
-            <span className="text-[19px] font-bold tracking-[0.16em]">
+            <span className="text-[20.5px] font-bold tracking-[0.16em]">
               GYM
             </span>
-            <span className="text-[9px] font-medium tracking-[0.18em] text-subtle uppercase">
+            <span className="text-[10.5px] font-medium tracking-[0.18em] text-subtle uppercase">
               дневник тренировок
             </span>
           </div>
         </div>
 
-        <p className="mb-6.5 text-[12.5px] leading-relaxed text-muted-foreground">
+        <p className="mb-6.5 text-[14px] leading-relaxed text-muted-foreground">
           Офлайн-дневник для тренажёрного зала: тренировки, подходы и
           статистика. Данные хранятся в браузере и в Google Таблице.
         </p>
 
-        <p className="mb-2.5 text-[9.5px] font-semibold tracking-[0.18em] text-subtle uppercase">
+        <p className="mb-2.5 text-[11px] font-semibold tracking-[0.18em] text-subtle uppercase">
           Экраны
         </p>
         <nav className="flex flex-col gap-1">
@@ -118,17 +118,17 @@ export const AppShell = () => {
               >
                 <span
                   className={cn(
-                    'pt-0.5 font-mono text-[10px] text-subtle',
+                    'pt-0.5 font-mono text-[11.5px] text-subtle',
                     active && 'text-primary',
                   )}
                 >
                   {screen.num}
                 </span>
                 <span className="flex min-w-0 flex-col gap-px">
-                  <span className="text-[13.5px] font-semibold">
+                  <span className="text-[15px] font-semibold">
                     {screen.title}
                   </span>
-                  <span className="text-[10.5px] text-subtle">
+                  <span className="text-[12px] text-subtle">
                     {screen.desc}
                   </span>
                 </span>
@@ -143,7 +143,7 @@ export const AppShell = () => {
             )}
           >
             <Settings size={15} className="shrink-0" />
-            <span className="text-[13.5px] font-semibold">Настройки</span>
+            <span className="text-[15px] font-semibold">Настройки</span>
           </Link>
         </nav>
 
@@ -151,13 +151,13 @@ export const AppShell = () => {
           {META.map((item) => (
             <div
               key={item.label}
-              className="flex items-center justify-between gap-3 text-[10.5px]"
+              className="flex items-center justify-between gap-3 text-[12px]"
             >
               <dt className="text-subtle">{item.label}</dt>
               <dd className="text-muted-foreground">{item.value}</dd>
             </div>
           ))}
-          <div className="flex items-center justify-between gap-3 text-[10.5px]">
+          <div className="flex items-center justify-between gap-3 text-[12px]">
             <dt className="text-subtle">Акцент</dt>
             <dd className="flex items-center gap-1.5 text-muted-foreground">
               <span className="size-2.25 rounded-[3px] bg-primary" />
@@ -170,11 +170,11 @@ export const AppShell = () => {
           <SyncStatus />
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3.5 text-[9.5px]">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3.5 text-[11px]">
           <span className="font-semibold tracking-[0.08em] text-subtle">
             GYM · v0.3
           </span>
-          <span className="rounded-full bg-primary/12 px-1.75 py-0.75 text-[9px] font-semibold text-primary">
+          <span className="rounded-full bg-primary/12 px-1.75 py-0.75 text-[10.5px] font-semibold text-primary">
             PWA
           </span>
         </div>
@@ -183,7 +183,7 @@ export const AppShell = () => {
       <div className="flex min-h-0 flex-col items-center gap-4 max-lg:w-full max-lg:flex-1 max-lg:gap-0">
         <div className="relative flex w-full flex-col overflow-hidden bg-background max-lg:flex-1 lg:phone-frame lg:h-[min(844px,calc(100svh-96px))] lg:w-[390px] lg:rounded-[44px]">
           <div className="hidden h-11 shrink-0 items-center justify-between px-6.5 text-foreground lg:flex">
-            <span className="tabular text-[13px] font-semibold tracking-[0.02em]">
+            <span className="tabular text-[14.5px] font-semibold tracking-[0.02em]">
               9:41
             </span>
             <span className="flex items-center gap-1.25">
@@ -221,7 +221,7 @@ export const AppShell = () => {
           <span className="pointer-events-none absolute bottom-1.75 left-1/2 z-[80] hidden h-1 w-28 -translate-x-1/2 rounded-full bg-white/40 lg:block" />
         </div>
 
-        <p className="text-[10.5px] tracking-[0.02em] text-subtle max-lg:hidden">
+        <p className="text-[12px] tracking-[0.02em] text-subtle max-lg:hidden">
           Данные сохраняются локально и синхронизируются с Google Таблицей
         </p>
       </div>

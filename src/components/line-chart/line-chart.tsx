@@ -84,8 +84,8 @@ export const LineChart = ({
           titleColor: '#f5f7fa',
           bodyColor: CHART_MUTED,
           displayColors: false,
-          titleFont: { family: chartFont.family, size: 10, weight: 600 },
-          bodyFont: { family: chartFont.family, size: 11 },
+          titleFont: { family: chartFont.family, size: 11, weight: 600 },
+          bodyFont: { family: chartFont.family, size: 12 },
           callbacks: {
             label: (context: TooltipItem<'line'>) => {
               const value = Number(context.parsed.y)
@@ -112,7 +112,7 @@ export const LineChart = ({
           border: { display: false },
           ticks: {
             color: CHART_MUTED,
-            font: { family: chartFont.family, size: 9.5 },
+            font: { family: chartFont.family, size: 11 },
             maxRotation: 0,
             autoSkip: true,
             maxTicksLimit: 6,

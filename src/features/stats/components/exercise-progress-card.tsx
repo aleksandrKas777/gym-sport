@@ -6,6 +6,7 @@ import {
   BottomSheet,
   Button,
   Card,
+  Chip,
   EmptyState,
   ExerciseRow,
   LineChart,
@@ -18,8 +19,24 @@ import {
   listExercises,
   listRecentExerciseIds,
 } from '@/lib/db/repositories'
-import { formatWeight } from '@/lib/format'
+import { currentPlainDate } from '@/lib/datetime'
+import { formatClock, formatWeight } from '@/lib/format'
 import { cn } from '@/lib/utils'
+
+type RangeKey = '3m' | '6m' | '12m' | 'all'
+
+const RANGE_OPTIONS: Array<{ value: RangeKey; label: string }> = [
+  { value: '3m', label: '3 мес' },
+  { value: '6m', label: '6 мес' },
+  { value: '12m', label: 'Год' },
+  { value: 'all', label: 'Всё' },
+]
+
+const RANGE_MONTHS: Record<Exclude<RangeKey, 'all'>, number> = {
+  '3m': 3,
+  '6m': 6,
+  '12m': 12,
+}
 
 export const ExerciseProgressCard = () => {
   const exercises = useLiveQuery(() => listExercises(), [], [])
@@ -27,6 +44,14 @@ export const ExerciseProgressCard = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [range, setRange] = useState<RangeKey>('6m')
+
+  const fromDate = useMemo(() => {
+    if (range === 'all') return undefined
+    return currentPlainDate()
+      .with({ day: 1 })
+      .subtract({ months: RANGE_MONTHS[range] })
+  }, [range])
 
   const fallbackId = recentIds[0] ?? exercises[0]?.id ?? null
   const activeId =
@@ -38,31 +63,43 @@ export const ExerciseProgressCard = () => {
   const history = useLiveQuery(
     () =>
       activeId
-        ? getExercisePerformanceHistory(activeId)
+        ? getExercisePerformanceHistory(
+            activeId,
+            fromDate ? { from: fromDate } : undefined,
+          )
         : Promise.resolve(null),
-    [activeId],
+    [activeId, fromDate],
     null,
   )
   const best = useLiveQuery(
     () =>
       activeId
-        ? getExerciseBestResult(activeId)
+        ? getExerciseBestResult(
+            activeId,
+            fromDate ? { from: fromDate } : undefined,
+          )
         : Promise.resolve(null),
-    [activeId],
+    [activeId, fromDate],
     null,
   )
 
   const selected = exercises.find(
     (exercise) => exercise.id === activeId,
   )
-  const points = history?.points.slice(-8) ?? []
-  const isWeight = history?.metric !== 'reps'
+  const points = history?.points ?? []
+  const metric = history?.metric ?? 'weight'
+  const isWeight = metric === 'weight'
+  const isDuration = metric === 'duration'
   const first = points[0]
   const last = points[points.length - 1]
   const delta = first && last ? last.value - first.value : 0
 
   const formatValue = (value: number): string =>
-    isWeight ? `${formatWeight(value)} кг` : `${value} повт.`
+    isWeight
+      ? `${formatWeight(value)} кг`
+      : isDuration
+        ? formatClock(value)
+        : `${value} повт.`
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase()
@@ -79,7 +116,11 @@ export const ExerciseProgressCard = () => {
       <SectionHead
         title="Прогресс упражнения"
         subtitle={
-          isWeight ? 'Рабочий вес лучшего подхода' : 'Повторы лучшего подхода'
+          isWeight
+            ? 'Рабочий вес лучшего подхода за период'
+            : isDuration
+              ? 'Время лучшего подхода за период'
+              : 'Повторы лучшего подхода за период'
         }
         action={
           <Button
@@ -97,11 +138,23 @@ export const ExerciseProgressCard = () => {
         }
       />
 
+      <div className="flex flex-wrap items-center gap-1.5">
+        {RANGE_OPTIONS.map((option) => (
+          <Chip
+            key={option.value}
+            selected={range === option.value}
+            onClick={() => setRange(option.value)}
+          >
+            {option.label}
+          </Chip>
+        ))}
+      </div>
+
       {points.length > 1 ? (
         <>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10.5px] text-subtle">
-              Последние {points.length} тренировок
+            <span className="text-[12px] text-subtle">
+              {points.length} тренировок
             </span>
             <Badge
               variant={
@@ -123,11 +176,11 @@ export const ExerciseProgressCard = () => {
           />
         </>
       ) : (
-        <p className="py-4 text-center text-[11px] leading-relaxed text-subtle">
+        <p className="py-4 text-center text-[12.5px] leading-relaxed text-subtle">
           {exercises.length === 0
             ? 'Сначала добавь упражнение в библиотеку.'
             : selected
-              ? 'Нужно минимум две тренировки с этим упражнением, чтобы увидеть прогресс.'
+              ? 'За выбранный период нужно минимум две тренировки.'
               : 'Выбери упражнение.'}
         </p>
       )}
@@ -140,21 +193,23 @@ export const ExerciseProgressCard = () => {
           )}
         >
           <div className="flex flex-col gap-0.5">
-            <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
+            <span className="text-[10.5px] font-semibold tracking-[0.07em] text-subtle uppercase">
               Лучший подход
             </span>
-            <span className="tabular text-[12.5px] font-semibold">
+            <span className="tabular text-[14px] font-semibold">
               {best.metric === 'weight'
                 ? `${formatWeight(best.weight)} кг × ${best.reps}`
-                : `${best.reps} повторений`}
+                : best.metric === 'duration'
+                  ? formatClock(best.reps)
+                  : `${best.reps} повторений`}
             </span>
           </div>
           {best.metric === 'weight' ? (
             <div className="flex flex-col gap-0.5 border-l border-border pl-3">
-              <span className="text-[9px] font-semibold tracking-[0.07em] text-subtle uppercase">
+              <span className="text-[10.5px] font-semibold tracking-[0.07em] text-subtle uppercase">
                 Расчётный 1ПМ
               </span>
-              <span className="tabular text-[12.5px] font-semibold">
+              <span className="tabular text-[14px] font-semibold">
                 {formatWeight(best.weight * (1 + best.reps / 30))} кг
               </span>
             </div>

@@ -38,7 +38,7 @@ export const SegmentedControl = <T extends string,>({
           <TabsTrigger
             key={option.value}
             value={option.value}
-            className="tabular h-10 flex-1 rounded-full px-2 text-[12.5px] font-semibold text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-[0_2px_10px_rgba(215,255,62,0.2)]"
+            className="tabular h-11 flex-1 rounded-full px-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:shadow-[0_2px_10px_rgba(215,255,62,0.2)]"
           >
             {option.label}
           </TabsTrigger>

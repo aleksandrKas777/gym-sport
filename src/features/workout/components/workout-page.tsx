@@ -4,7 +4,6 @@ import {
   Check,
   CheckCheck,
   Dumbbell,
-  Ellipsis,
   LoaderCircle,
   Plus,
   Timer,
@@ -18,9 +17,9 @@ import {
   EmptyState,
   ExerciseCard,
   ExerciseRow,
-  IconButton,
   PageHeader,
   SearchField,
+  SectionHead,
 } from '@/components'
 import {
   addExerciseToWorkout,
@@ -32,13 +31,11 @@ import {
   listLastPerformances,
   getLastWorkoutSummary,
   listMuscleGroups,
+  removeSet,
   startWorkout,
   updateSet,
 } from '@/lib/db/repositories'
-import {
-  formatClock,
-  formatLongDate,
-} from '@/lib/format'
+import { formatClock } from '@/lib/format'
 import { instantFrom, nowMilliseconds } from '@/lib/datetime'
 import { runSync } from '@/lib/sync/engine'
 import type {
@@ -61,15 +58,10 @@ const EMPTY_EXERCISES: WorkoutExercise[] = []
 const EMPTY_PERFORMANCES: Record<string, ExercisePerformanceHint> = {}
 
 
-const dateLabel = (iso: string): string => {
-  const formatted = formatLongDate(iso)
-  return formatted.charAt(0).toUpperCase() + formatted.slice(1)
-}
-
 const LoadingState = () => (
   <Card className="mx-4 mt-2 flex-row items-center justify-center gap-2 py-8">
     <LoaderCircle size={18} className="animate-spin text-primary" />
-    <span className="text-[12px] text-subtle">Загружаем тренировку…</span>
+    <span className="text-[13.5px] text-subtle">Загружаем тренировку…</span>
   </Card>
 )
 
@@ -163,6 +155,29 @@ export const WorkoutPage = () => {
     })
   }, [exercisesList, query, groupFilter])
 
+  const groupedExercises = useMemo(() => {
+    const groupById = new Map(groups.map((group) => [group.id, group]))
+    const order = new Map(groups.map((group, index) => [group.id, index]))
+    const sections = new Map<
+      string,
+      { id: string; name: string; items: Exercise[] }
+    >()
+
+    for (const exercise of filteredExercises) {
+      const group = groupById.get(exercise.muscleGroupId)
+      const id = group?.id ?? exercise.muscleGroupId
+      const name = group?.name ?? exercise.muscle
+      const section = sections.get(id) ?? { id, name, items: [] }
+      section.items.push(exercise)
+      sections.set(id, section)
+    }
+
+    return [...sections.values()].sort(
+      (left, right) =>
+        (order.get(left.id) ?? 999) - (order.get(right.id) ?? 999),
+    )
+  }, [filteredExercises, groups])
+
   const addedIds = useMemo(
     () => new Set(exercises.map((exercise) => exercise.exerciseId)),
     [exercises],
@@ -236,19 +251,7 @@ export const WorkoutPage = () => {
 
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
-      <PageHeader
-        eyebrow={workout ? dateLabel(workout.startedAt) : 'Сегодня'}
-        title={workout?.title ?? 'Тренировка'}
-        action={
-          <IconButton
-            label="Настройки тренировки"
-            variant="secondary"
-            size="icon"
-          >
-            <Ellipsis size={18} />
-          </IconButton>
-        }
-      >
+      <PageHeader title={workout?.title ?? 'Тренировка'}>
         {workout ? (
           <div className="grid grid-cols-3 gap-1.75">
             <StatPill
@@ -294,7 +297,7 @@ export const WorkoutPage = () => {
           <div className="flex flex-col gap-2.5 px-4 pt-0.5 pb-6">
             <div className="flex items-baseline justify-between gap-2 px-0.5 pb-0.5">
               <span className="eyebrow">Упражнения</span>
-              <span className="text-[10.5px] text-subtle">
+              <span className="text-[12px] text-subtle">
                 {exercises.length} в тренировке
               </span>
             </div>
@@ -312,13 +315,14 @@ export const WorkoutPage = () => {
                   changeSet(setId, patch)
                 }
                 onAddSet={() => handleAddSet(exercise.id)}
+                onRemoveSet={(setId) => void removeSet(setId)}
                 onAddRest={() => addRest(exercise.id)}
               />
             ))}
 
             {exercises.length === 0 ? (
               <Card className="py-6">
-                <p className="text-center text-[12px] text-subtle">
+                <p className="text-center text-[13.5px] text-subtle">
                   Добавь первое упражнение, чтобы начать записывать подходы.
                 </p>
               </Card>
@@ -343,7 +347,7 @@ export const WorkoutPage = () => {
                 <Check size={18} strokeWidth={3} />
                 Завершить тренировку
               </Button>
-              <p className="text-center text-[10.5px] text-subtle">
+              <p className="text-center text-[12px] text-subtle">
                 Результат сохранится в историю и статистику
               </p>
             </div>
@@ -380,24 +384,37 @@ export const WorkoutPage = () => {
           ))}
         </div>
 
-        {filteredExercises.length > 0 ? (
-          <Card className="gap-0 overflow-hidden p-0">
-            <div className="divide-y divide-border">
-              {filteredExercises.map((exercise) => (
-                <ExerciseRow
-                  key={exercise.id}
-                  exercise={exercise}
-                  added={addedIds.has(exercise.id)}
-                  hint={
-                    lastPerformances[exercise.id]
-                      ? `${lastPerformances[exercise.id].relative} · ${lastPerformances[exercise.id].topSet}`
-                      : undefined
-                  }
-                  onClick={() => addExercise(exercise)}
+        {groupedExercises.length > 0 ? (
+          <div className="flex flex-col gap-4">
+            {groupedExercises.map((section) => (
+              <section
+                key={section.id}
+                className="flex flex-col gap-2"
+              >
+                <SectionHead
+                  title={section.name}
+                  subtitle={`${section.items.length} упражн.`}
                 />
-              ))}
-            </div>
-          </Card>
+                <Card className="gap-0 overflow-hidden p-0">
+                  <div className="divide-y divide-border">
+                    {section.items.map((exercise) => (
+                      <ExerciseRow
+                        key={exercise.id}
+                        exercise={exercise}
+                        added={addedIds.has(exercise.id)}
+                        hint={
+                          lastPerformances[exercise.id]
+                            ? `${lastPerformances[exercise.id].relative} · ${lastPerformances[exercise.id].topSet}`
+                            : undefined
+                        }
+                        onClick={() => addExercise(exercise)}
+                      />
+                    ))}
+                  </div>
+                </Card>
+              </section>
+            ))}
+          </div>
         ) : (
           <EmptyState
             title="Ничего не найдено"

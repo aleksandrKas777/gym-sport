@@ -11,7 +11,7 @@ import {
 } from '@/components'
 import { Chart, CHART_MUTED, chartFont } from '@/components/chart'
 import type { ChartData, ChartOptions, TooltipItem } from '@/lib/chartjs'
-import { formatWeight } from '@/lib/format'
+import { formatClock, formatWeight } from '@/lib/format'
 import type { ExercisePerformanceHistory } from '@/types'
 
 type Range = 12 | 30 | 'all'
@@ -38,9 +38,18 @@ export const ExerciseHistoryChart = ({
   }, [history.points, range])
 
   const isWeight = history.metric === 'weight'
-  const title = isWeight ? 'Вес по датам' : 'Повторения по датам'
+  const isDuration = history.metric === 'duration'
+  const title = isWeight
+    ? 'Вес по датам'
+    : isDuration
+      ? 'Длительность по датам'
+      : 'Повторения по датам'
   const formatValue = (value: number): string =>
-    isWeight ? `${formatWeight(value)} кг` : `${value} повт.`
+    isWeight
+      ? `${formatWeight(value)} кг`
+      : isDuration
+        ? formatClock(value)
+        : `${value} повт.`
 
   const chartData = useMemo<ChartData<'line'>>(
     () => ({
@@ -83,8 +92,8 @@ export const ExerciseHistoryChart = ({
           titleColor: '#f5f7fa',
           bodyColor: CHART_MUTED,
           displayColors: false,
-          titleFont: { family: chartFont.family, size: 10, weight: 600 },
-          bodyFont: { family: chartFont.family, size: 11 },
+          titleFont: { family: chartFont.family, size: 11, weight: 600 },
+          bodyFont: { family: chartFont.family, size: 12 },
           callbacks: {
             label: (context: TooltipItem<'line'>) =>
               formatValue(Number(context.parsed.y)),
@@ -106,7 +115,7 @@ export const ExerciseHistoryChart = ({
           border: { display: false },
           ticks: {
             color: CHART_MUTED,
-            font: { family: chartFont.family, size: 9 },
+            font: { family: chartFont.family, size: 10.5 },
             maxRotation: 0,
             autoSkip: true,
             maxTicksLimit: 8,
@@ -117,7 +126,7 @@ export const ExerciseHistoryChart = ({
           border: { display: false },
           ticks: {
             color: CHART_MUTED,
-            font: { family: chartFont.family, size: 9 },
+            font: { family: chartFont.family, size: 10.5 },
             maxTicksLimit: 4,
             callback: (value) => formatValue(Number(value)),
           },
@@ -150,7 +159,7 @@ export const ExerciseHistoryChart = ({
       />
 
       {points.length < 2 ? (
-        <p className="py-4 text-center text-[11px] text-subtle">
+        <p className="py-4 text-center text-[12.5px] text-subtle">
           {points.length === 0
             ? 'Пока нет данных для графика.'
             : 'Нужно минимум две тренировки.'}
@@ -167,7 +176,7 @@ export const ExerciseHistoryChart = ({
                 {option.label}
               </Chip>
             ))}
-            <span className="ml-auto text-[9.5px] text-subtle">
+            <span className="ml-auto text-[11px] text-subtle">
               щипок / свайп
             </span>
           </div>

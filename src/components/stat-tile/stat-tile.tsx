@@ -31,21 +31,21 @@ export const StatTile = ({
         className,
       )}
     >
-      <span className="truncate text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+      <span className="truncate text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase">
         {label}
       </span>
       <div className="flex min-w-0 items-baseline gap-0.75">
-        <strong className="tabular truncate text-[21px] leading-none font-bold tracking-[-0.02em]">
+        <strong className="tabular truncate text-[22.5px] leading-none font-bold tracking-[-0.02em]">
           {value}
         </strong>
         {unit ? (
-          <span className="text-[10px] font-medium text-subtle">{unit}</span>
+          <span className="text-[11.5px] font-medium text-subtle">{unit}</span>
         ) : null}
       </div>
       {delta ? (
         <span
           className={cn(
-            'tabular inline-flex items-center gap-0.75 text-[10.5px] font-semibold',
+            'tabular inline-flex items-center gap-0.75 text-[12px] font-semibold',
             trend === 'up' && 'text-success',
             trend === 'down' && 'text-danger',
             trend === 'flat' && 'text-subtle',
@@ -55,7 +55,7 @@ export const StatTile = ({
           {delta}
         </span>
       ) : hint ? (
-        <span className="text-[10.5px] text-subtle">{hint}</span>
+        <span className="text-[12px] text-subtle">{hint}</span>
       ) : null}
     </div>
   )

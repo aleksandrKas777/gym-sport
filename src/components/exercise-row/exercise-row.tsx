@@ -31,14 +31,14 @@ export const ExerciseRow = ({
         <Dumbbell size={17} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[13.5px] font-semibold">
+        <span className="truncate text-[15px] font-semibold">
           {exercise.name}
         </span>
-        <span className="truncate text-[11px] text-subtle">
+        <span className="truncate text-[12.5px] text-subtle">
           {exercise.muscle} · {exerciseLoadTypeLabel(exercise.loadType)}
         </span>
         {hint ? (
-          <span className="truncate text-[10px] text-subtle/80">
+          <span className="truncate text-[11.5px] text-subtle/80">
             {hint}
           </span>
         ) : null}

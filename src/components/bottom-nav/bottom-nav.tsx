@@ -43,8 +43,8 @@ export const BottomNav = () => {
             <span
               className={
                 active
-                  ? 'text-[10px] font-semibold text-foreground'
-                  : 'text-[10px] font-semibold'
+                  ? 'text-[11.5px] font-semibold text-foreground'
+                  : 'text-[11.5px] font-semibold'
               }
             >
               {tab.label}

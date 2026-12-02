@@ -78,7 +78,7 @@ export const SyncStatus = ({ className }: { className?: string }) => {
       to="/settings"
       title="Настройки синхронизации"
       className={cn(
-        'flex items-center gap-1.5 rounded-full px-2 py-1 text-[9.5px] font-medium transition-colors hover:bg-white/5',
+        'flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium transition-colors hover:bg-white/5',
         content.tone,
         className,
       )}

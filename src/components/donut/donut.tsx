@@ -61,8 +61,8 @@ export const Donut = ({
           titleColor: '#f5f7fa',
           bodyColor: '#9aa1ac',
           displayColors: false,
-          titleFont: { family: chartFont.family, size: 10, weight: 600 },
-          bodyFont: { family: chartFont.family, size: 11 },
+          titleFont: { family: chartFont.family, size: 11, weight: 600 },
+          bodyFont: { family: chartFont.family, size: 12 },
           callbacks: {
             label: (context: TooltipItem<'doughnut'>) =>
               `${String(context.label)}: ${context.parsed}%`,
@@ -98,7 +98,7 @@ export const Donut = ({
             {centerValue}
           </strong>
           {centerLabel ? (
-            <span className="text-[9.5px] tracking-[0.08em] text-subtle uppercase">
+            <span className="text-[11px] tracking-[0.08em] text-subtle uppercase">
               {centerLabel}
             </span>
           ) : null}

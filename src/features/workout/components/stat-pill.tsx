@@ -13,10 +13,10 @@ export const StatPill = ({ icon, value, label }: StatPillProps) => {
         {icon}
       </span>
       <span className="flex min-w-0 flex-col">
-        <strong className="tabular truncate text-[12.5px] leading-tight font-bold">
+        <strong className="tabular truncate text-[14px] leading-tight font-bold">
           {value}
         </strong>
-        <span className="text-[8.5px] font-medium tracking-[0.06em] text-subtle uppercase">
+        <span className="text-[10px] font-medium tracking-[0.06em] text-subtle uppercase">
           {label}
         </span>
       </span>

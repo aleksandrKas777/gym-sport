@@ -52,11 +52,11 @@ export const ConfirmDialog = ({
       <Dialog.Portal container={container ?? undefined}>
         <Dialog.Backdrop className="fixed inset-0 z-[60] bg-black/65 backdrop-blur-[3px] transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup className="fixed top-1/2 left-1/2 z-[61] flex w-[min(340px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-1.5 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-[0_24px_64px_rgba(0,0,0,0.55)] outline-none transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-          <Dialog.Title className="text-[15px] font-semibold">
+          <Dialog.Title className="text-[16.5px] font-semibold">
             {title}
           </Dialog.Title>
           {description ? (
-            <Dialog.Description className="text-[11.5px] leading-relaxed text-subtle">
+            <Dialog.Description className="text-[13px] leading-relaxed text-subtle">
               {description}
             </Dialog.Description>
           ) : (

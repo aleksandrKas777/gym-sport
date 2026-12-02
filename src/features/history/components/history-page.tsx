@@ -3,7 +3,6 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { History, LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  Badge,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -13,6 +12,7 @@ import {
   deleteWorkout,
   getWorkoutDetails,
   listWorkoutHistory,
+  removeSet,
 } from '@/lib/db/repositories'
 import {
   formatLongDate,
@@ -43,6 +43,7 @@ export const HistoryPage = () => {
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<
     string | null
   >(null)
+  const [pendingSetId, setPendingSetId] = useState<string | null>(null)
 
   const details = useLiveQuery(
     () =>
@@ -90,13 +91,32 @@ export const HistoryPage = () => {
     }
   }
 
+  const handleRemoveSet = async () => {
+    if (!pendingSetId) return
+    try {
+      await removeSet(pendingSetId)
+      toast.success('Подход удалён')
+    } catch (cause) {
+      toast.error('Не удалось удалить подход', {
+        description:
+          cause instanceof Error ? cause.message : 'Неизвестная ошибка',
+      })
+    }
+  }
+
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
       <PageHeader
-        eyebrow="Дневник"
         title="История"
         action={
-          <Badge variant="outline">{items?.length ?? 0}</Badge>
+          <div className="flex flex-col items-end leading-none">
+            <span className="tabular text-[22px] font-bold">
+              {items?.length ?? 0}
+            </span>
+            <span className="mt-1 text-[11px] text-subtle">
+              тренировок
+            </span>
+          </div>
         }
       />
 
@@ -104,7 +124,7 @@ export const HistoryPage = () => {
         {items === undefined ? (
           <Card className="mx-4 mt-2 flex-row items-center justify-center gap-2 py-8">
             <LoaderCircle size={18} className="animate-spin text-primary" />
-            <span className="text-[12px] text-subtle">
+            <span className="text-[13.5px] text-subtle">
               Загружаем историю…
             </span>
           </Card>
@@ -148,6 +168,7 @@ export const HistoryPage = () => {
           if (!open) setSelectedWorkoutId(null)
         }}
         details={details}
+        onRemoveSet={setPendingSetId}
       />
 
       <ConfirmDialog
@@ -166,6 +187,18 @@ export const HistoryPage = () => {
         confirmLabel="Удалить"
         tone="danger"
         onConfirm={handleDelete}
+      />
+
+      <ConfirmDialog
+        open={pendingSetId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingSetId(null)
+        }}
+        title="Удалить подход?"
+        description="Подход исчезнет из тренировки и статистики."
+        confirmLabel="Удалить"
+        tone="danger"
+        onConfirm={handleRemoveSet}
       />
     </div>
   )

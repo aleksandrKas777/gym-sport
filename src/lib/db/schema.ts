@@ -42,12 +42,20 @@ export const MUSCLE_GROUPS: MuscleGroup[] = DEFAULT_MUSCLE_GROUPS.map(
   (group) => group.name,
 )
 
-export const exerciseLoadTypeSchema = z.enum(['bodyweight', 'weighted'])
+export const exerciseLoadTypeSchema = z.enum([
+  'bodyweight',
+  'weighted',
+  'duration',
+])
 export type ExerciseLoadType = z.infer<typeof exerciseLoadTypeSchema>
 
-export const EXERCISE_LOAD_TYPE_LABELS: Record<ExerciseLoadType, string> = {
+export const EXERCISE_LOAD_TYPE_LABELS: Record<
+  ExerciseLoadType,
+  string
+> = {
   bodyweight: 'Свой вес',
   weighted: 'Дополнительный вес',
+  duration: 'Длительность',
 }
 
 export const exerciseLoadTypeLabel = (

@@ -74,12 +74,12 @@ const TYPE_ROWS = [
   {
     sample: 'Тренировка',
     spec: 'display · 27 / 700',
-    className: 'text-[27px] leading-[1.1] font-bold tracking-[-0.03em]',
+    className: 'text-[29px] leading-[1.1] font-bold tracking-[-0.03em]',
   },
   {
     sample: 'Верх тела',
     spec: 'h1 · 22 / 700',
-    className: 'text-[22px] leading-tight font-bold tracking-[-0.02em]',
+    className: 'text-[24px] leading-tight font-bold tracking-[-0.02em]',
   },
   {
     sample: 'Жим лёжа',
@@ -94,13 +94,13 @@ const TYPE_ROWS = [
   {
     sample: 'Прошлый раз: 80 кг × 8',
     spec: 'caption · 11 / 400',
-    className: 'text-[11px] text-subtle',
+    className: 'text-[12.5px] text-subtle',
   },
   {
     sample: 'Среда, 26 ноября',
     spec: 'overline · 10 / 600',
     className:
-      'text-[10px] font-semibold tracking-[0.16em] text-subtle uppercase',
+      'text-[11.5px] font-semibold tracking-[0.16em] text-subtle uppercase',
   },
 ]
 
@@ -133,15 +133,15 @@ const KitSection = ({
   return (
     <section className="flex flex-col gap-2.5 border-t border-border pt-5 first:border-t-0 first:pt-0">
       <div className="flex items-start gap-2.5">
-        <span className="pt-0.5 font-mono text-[9.5px] font-semibold text-primary">
+        <span className="pt-0.5 font-mono text-[11px] font-semibold text-primary">
           {index}
         </span>
         <div>
-          <h2 className="text-[15px] leading-tight font-bold tracking-[-0.01em]">
+          <h2 className="text-[16.5px] leading-tight font-bold tracking-[-0.01em]">
             {title}
           </h2>
           {hint ? (
-            <p className="mt-0.5 text-[10.5px] text-subtle">{hint}</p>
+            <p className="mt-0.5 text-[12px] text-subtle">{hint}</p>
           ) : null}
         </div>
       </div>
@@ -173,8 +173,8 @@ export const DesignPage = () => {
 
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
-      <PageHeader eyebrow="Дизайн-система" title="GYM · UI-кит">
-        <p className="max-w-80 text-[11.5px] leading-relaxed text-subtle">
+      <PageHeader title="GYM · UI-кит">
+        <p className="max-w-80 text-[13px] leading-relaxed text-subtle">
           Токены, компоненты и все состояния. Tailwind CSS v4, shadcn/ui на Base
           UI, мобильный первый.
         </p>
@@ -190,10 +190,10 @@ export const DesignPage = () => {
                     className="mb-0.5 block h-10 rounded-[10px] border border-white/8"
                     style={{ background: color.value }}
                   />
-                  <span className="truncate text-[10.5px] font-medium text-muted-foreground">
+                  <span className="truncate text-[12px] font-medium text-muted-foreground">
                     {color.name}
                   </span>
-                  <span className="font-mono text-[9px] text-subtle">
+                  <span className="font-mono text-[10.5px] text-subtle">
                     {color.value}
                   </span>
                 </div>
@@ -213,7 +213,7 @@ export const DesignPage = () => {
                   className="flex flex-col gap-0.75 px-3.5 py-3"
                 >
                   <span className={row.className}>{row.sample}</span>
-                  <span className="font-mono text-[9px] text-subtle">
+                  <span className="font-mono text-[10.5px] text-subtle">
                     {row.spec}
                   </span>
                 </div>
@@ -236,7 +236,7 @@ export const DesignPage = () => {
                     className="block size-8 border border-input bg-secondary"
                     style={{ borderRadius: radius.value }}
                   />
-                  <span className="font-mono text-[8.5px] text-subtle">
+                  <span className="font-mono text-[10px] text-subtle">
                     {radius.label}
                   </span>
                 </div>
@@ -342,7 +342,7 @@ export const DesignPage = () => {
             <div className="flex flex-col gap-1.5">
               <Label
                 htmlFor="kit-title"
-                className="text-[10.5px] font-semibold tracking-[0.08em] text-subtle uppercase"
+                className="text-[12px] font-semibold tracking-[0.08em] text-subtle uppercase"
               >
                 Название тренировки
               </Label>
@@ -358,7 +358,7 @@ export const DesignPage = () => {
                   className="pl-10"
                 />
               </div>
-              <span className="text-[11.5px] text-subtle">
+              <span className="text-[13px] text-subtle">
                 Видно только тебе
               </span>
             </div>
@@ -371,7 +371,7 @@ export const DesignPage = () => {
 
             <div className="grid grid-cols-2 gap-2">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+                <span className="text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase">
                   Вес, кг
                 </span>
                 <NumberStepper
@@ -385,7 +385,7 @@ export const DesignPage = () => {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+                <span className="text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase">
                   Повторы
                 </span>
                 <NumberStepper
@@ -409,11 +409,11 @@ export const DesignPage = () => {
                 <div className="flex flex-col gap-0.5">
                   <Label
                     htmlFor="kit-warmup"
-                    className="text-[13.5px] font-medium"
+                    className="text-[15px] font-medium"
                   >
                     Записывать разминку
                   </Label>
-                  <span className="text-[11.5px] text-subtle">
+                  <span className="text-[13px] text-subtle">
                     Дополнительные лёгкие подходы
                   </span>
                 </div>
@@ -422,11 +422,11 @@ export const DesignPage = () => {
                 <div className="flex flex-col gap-0.5">
                   <Label
                     htmlFor="kit-sound"
-                    className="text-[13.5px] font-medium"
+                    className="text-[15px] font-medium"
                   >
                     Звук таймера
                   </Label>
-                  <span className="text-[11.5px] text-subtle">
+                  <span className="text-[13px] text-subtle">
                     Сигнал в конце отдыха
                   </span>
                 </div>
@@ -469,10 +469,10 @@ export const DesignPage = () => {
 
             <Card className="gap-1.75">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+                <span className="text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase">
                   План недели
                 </span>
-                <span className="tabular text-[11px] font-semibold text-muted-foreground">
+                <span className="tabular text-[12.5px] font-semibold text-muted-foreground">
                   62%
                 </span>
               </div>
@@ -481,16 +481,16 @@ export const DesignPage = () => {
 
             <Card className="flex-row items-center gap-3.5">
               <ProgressRing value={66} size={92} stroke={9}>
-                <strong className="tabular text-[17px] font-bold tracking-[-0.02em]">
+                <strong className="tabular text-[18.5px] font-bold tracking-[-0.02em]">
                   4/6
                 </strong>
-                <span className="text-[9px] font-medium tracking-[0.08em] text-subtle uppercase">
+                <span className="text-[10.5px] font-medium tracking-[0.08em] text-subtle uppercase">
                   нед.
                 </span>
               </ProgressRing>
               <div className="flex min-w-0 flex-col gap-1">
-                <p className="text-[12.5px] font-semibold">Серия 5 недель</p>
-                <p className="text-[10.5px] leading-relaxed text-subtle">
+                <p className="text-[14px] font-semibold">Серия 5 недель</p>
+                <p className="text-[12px] leading-relaxed text-subtle">
                   Ещё две тренировки до цели. Лучший месяц — август, 124 т.
                 </p>
               </div>
@@ -500,6 +500,7 @@ export const DesignPage = () => {
               <SetRow
                 index={3}
                 set={demoSet}
+                loadType="weighted"
                 onToggle={() =>
                   setDemoSet((current) => ({
                     ...current,
@@ -603,7 +604,7 @@ export const DesignPage = () => {
                   {MUSCLE_SPLIT.map((slice) => (
                     <div
                       key={slice.label}
-                      className="flex items-center gap-2 text-[11.5px] text-muted-foreground"
+                      className="flex items-center gap-2 text-[13px] text-muted-foreground"
                     >
                       <span
                         className="size-2 shrink-0 rounded-[3px]"
@@ -670,17 +671,17 @@ export const DesignPage = () => {
             <strong className="tabular text-xl font-bold tracking-[-0.01em]">
               {formatClock(restDuration)}
             </strong>
-            <span className="text-[9px] font-medium tracking-[0.08em] text-subtle uppercase">
+            <span className="text-[10.5px] font-medium tracking-[0.08em] text-subtle uppercase">
               отдых
             </span>
           </ProgressRing>
-          <p className="text-center text-[11px] leading-relaxed text-subtle">
+          <p className="text-center text-[12.5px] leading-relaxed text-subtle">
             Следующий подход: жим лёжа, 85 кг × 6
           </p>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-[9.5px] font-semibold tracking-[0.08em] text-subtle uppercase">
+          <span className="text-[11px] font-semibold tracking-[0.08em] text-subtle uppercase">
             Длительность, сек
           </span>
           <NumberStepper
@@ -696,8 +697,8 @@ export const DesignPage = () => {
 
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
-            <span className="text-[13.5px] font-medium">Автостарт</span>
-            <span className="text-[11.5px] text-subtle">
+            <span className="text-[15px] font-medium">Автостарт</span>
+            <span className="text-[13px] text-subtle">
               Начинать отдых при отметке подхода
             </span>
           </div>

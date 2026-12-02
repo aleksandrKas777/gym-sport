@@ -1,22 +1,19 @@
-import { CheckCheck, Timer } from 'lucide-react'
 import { Badge, Card, SectionHead } from '@/components'
-import { formatWeight, formatWorkoutDuration } from '@/lib/format'
+import { formatClock, formatWeight } from '@/lib/format'
 import type { LastWorkoutSummary, WorkoutExercise } from '@/types'
-import { StatPill } from './stat-pill'
-
-const MAX_EXERCISES = 4
 
 const topSetLabel = (exercise: WorkoutExercise): string | null => {
   const done = exercise.sets.filter((set) => set.done)
   if (done.length === 0) return null
 
   const best = [...done].sort((left, right) =>
-    exercise.loadType === 'bodyweight'
-      ? right.reps - left.reps || right.weight - left.weight
-      : right.weight - left.weight || right.reps - left.reps,
+    exercise.loadType === 'weighted'
+      ? right.weight - left.weight || right.reps - left.reps
+      : right.reps - left.reps || right.weight - left.weight,
   )[0]
   if (!best) return null
 
+  if (exercise.loadType === 'duration') return formatClock(best.reps)
   return exercise.loadType === 'bodyweight'
     ? `${best.reps} повторений`
     : `${formatWeight(best.weight)} кг × ${best.reps}`
@@ -27,12 +24,10 @@ export type LastWorkoutCardProps = {
 }
 
 export const LastWorkoutCard = ({ workout }: LastWorkoutCardProps) => {
-  const summaries = workout.exercises.flatMap((exercise) => {
-    const topSet = topSetLabel(exercise)
-    return topSet ? [{ exercise, topSet }] : []
-  })
-  const shown = summaries.slice(0, MAX_EXERCISES)
-  const hidden = summaries.length - shown.length
+  const summaries = workout.exercises.map((exercise) => ({
+    exercise,
+    topSet: topSetLabel(exercise),
+  }))
 
   return (
     <Card className="gap-3">
@@ -40,47 +35,31 @@ export const LastWorkoutCard = ({ workout }: LastWorkoutCardProps) => {
         title="Последняя тренировка"
         subtitle={workout.relative}
         action={
-          <Badge variant="outline">{summaries.length} упражн.</Badge>
+          <Badge variant="outline">
+            {workout.exercises.length} упражн.
+          </Badge>
         }
       />
 
-      <div className="grid grid-cols-2 gap-1.75">
-        <StatPill
-          icon={<Timer size={14} />}
-          value={formatWorkoutDuration(workout.durationSec)}
-          label="время"
-        />
-        <StatPill
-          icon={<CheckCheck size={14} />}
-          value={String(workout.doneSets)}
-          label="подходы"
-        />
-      </div>
-
-      {shown.length > 0 ? (
+      {summaries.length > 0 ? (
         <div className="flex flex-col divide-y divide-border border-t border-border">
-          {shown.map(({ exercise, topSet }) => (
+          {summaries.map(({ exercise, topSet }) => (
             <div
               key={exercise.id}
               className="flex items-center gap-2.5 py-2"
             >
-              <span className="min-w-0 truncate text-[12px] font-medium">
+              <span className="min-w-0 truncate text-[13.5px] font-medium">
                 {exercise.name}
               </span>
-              <span className="tabular ml-auto shrink-0 text-[11.5px] font-semibold text-subtle">
-                {topSet}
+              <span className="tabular ml-auto shrink-0 text-[13px] font-semibold text-subtle">
+                {topSet ?? '—'}
               </span>
             </div>
           ))}
-          {hidden > 0 ? (
-            <p className="pt-2 text-center text-[10.5px] text-subtle">
-              и ещё {hidden} упражн.
-            </p>
-          ) : null}
         </div>
       ) : (
-        <p className="border-t border-border pt-2 text-center text-[11px] text-subtle">
-          В этой тренировке не отмечено ни одного подхода.
+        <p className="border-t border-border pt-2 text-center text-[12.5px] text-subtle">
+          В этой тренировке не было упражнений.
         </p>
       )}
     </Card>

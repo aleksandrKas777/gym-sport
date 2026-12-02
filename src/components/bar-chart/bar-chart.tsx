@@ -40,12 +40,14 @@ export const BarChart = ({
         {
           data: data.map((point) => point.value),
           backgroundColor: data.map((point, index) =>
-            uniform || (index === activeIndex && point.value > 0)
+            point.value > 0 && (uniform || index === activeIndex)
               ? CHART_PRIMARY
               : '#262a31',
           ),
-          hoverBackgroundColor: data.map((_, index) =>
-            uniform || index === activeIndex ? CHART_PRIMARY : '#30343c',
+          hoverBackgroundColor: data.map((point, index) =>
+            point.value > 0 && (uniform || index === activeIndex)
+              ? CHART_PRIMARY
+              : '#30343c',
           ),
           borderRadius: 6,
           borderSkipped: false,
@@ -76,8 +78,8 @@ export const BarChart = ({
           titleColor: '#f5f7fa',
           bodyColor: CHART_MUTED,
           displayColors: false,
-          titleFont: { family: chartFont.family, size: 10, weight: 600 },
-          bodyFont: { family: chartFont.family, size: 11 },
+          titleFont: { family: chartFont.family, size: 11, weight: 600 },
+          bodyFont: { family: chartFont.family, size: 12 },
           callbacks: {
             label: (context: TooltipItem<'bar'>) => {
               const value = Number(context.parsed.y)
@@ -87,14 +89,22 @@ export const BarChart = ({
         },
         gymLabels: {
           labels: labelValues
-            ? data.map((point, index) => ({
-                datasetIndex: 0,
-                index,
-                text: format ? format(point.value) : String(point.value),
-                color: CHART_MUTED,
-                offsetY: -8,
-                align: 'center' as const,
-              }))
+            ? data.flatMap((point, index) =>
+                point.value > 0
+                  ? [
+                      {
+                        datasetIndex: 0,
+                        index,
+                        text: format
+                          ? format(point.value)
+                          : String(point.value),
+                        color: CHART_MUTED,
+                        offsetY: -8,
+                        align: 'center' as const,
+                      },
+                    ]
+                  : [],
+              )
             : activeValue > 0
               ? [
                   {
@@ -117,7 +127,7 @@ export const BarChart = ({
           border: { display: false },
           ticks: {
             color: CHART_MUTED,
-            font: { family: chartFont.family, size: 9.5 },
+            font: { family: chartFont.family, size: 11 },
             maxRotation: 0,
             autoSkip: true,
             maxTicksLimit: 12,

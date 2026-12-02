@@ -41,7 +41,7 @@ export const BottomSheet = ({
           <div className="min-w-0">
             <SheetTitle>{title}</SheetTitle>
             {description ? (
-              <SheetDescription className="mt-0.5 text-[11px]">
+              <SheetDescription className="mt-0.5 text-[12.5px]">
                 {description}
               </SheetDescription>
             ) : (

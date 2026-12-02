@@ -30,8 +30,8 @@ export const baseChartOptions = (): ChartOptions => ({
       titleColor: '#f5f7fa',
       bodyColor: CHART_MUTED,
       displayColors: false,
-      titleFont: { ...chartFont, size: 10, weight: 600 },
-      bodyFont: { ...chartFont, size: 11 },
+      titleFont: { ...chartFont, size: 11, weight: 600 },
+      bodyFont: { ...chartFont, size: 12 },
     },
   },
 })

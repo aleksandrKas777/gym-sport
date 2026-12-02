@@ -11,7 +11,7 @@ const Card = ({
       data-slot="card"
       data-size={size}
       className={cn(
-        "flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 text-sm text-card-foreground",
+        "flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 text-[15px] text-card-foreground",
         size === "sm" && "gap-2 p-3",
         className
       )}

@@ -1,6 +1,6 @@
-import { Check } from 'lucide-react'
-import type { WorkoutSet } from '@/types'
-import { formatWeight } from '@/lib/format'
+import { Check, Trash2 } from 'lucide-react'
+import type { ExerciseLoadType, WorkoutSet } from '@/types'
+import { formatClock, formatWeight } from '@/lib/format'
 import { IconButton } from '@/components/icon-button'
 import { NumberStepper } from '@/components/number-stepper'
 import { cn } from '@/lib/utils'
@@ -8,40 +8,78 @@ import { cn } from '@/lib/utils'
 export type SetRowProps = {
   index: number
   set: WorkoutSet
+  loadType: ExerciseLoadType
   onToggle: () => void
   onChange: (patch: Partial<Pick<WorkoutSet, 'weight' | 'reps'>>) => void
+  onRemove?: () => void
 }
 
-export const SetRow = ({ index, set, onToggle, onChange }: SetRowProps) => {
+export const SetRow = ({
+  index,
+  set,
+  loadType,
+  onToggle,
+  onChange,
+  onRemove,
+}: SetRowProps) => {
+  const isDuration = loadType === 'duration'
+  const hasRemove = Boolean(onRemove)
+
   return (
-    <div className="grid grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-2">
+    <div
+      className={cn(
+        'grid items-center gap-1.5',
+        isDuration
+          ? hasRemove
+            ? 'grid-cols-[18px_minmax(0,1fr)_44px_44px]'
+            : 'grid-cols-[18px_minmax(0,1fr)_44px]'
+          : hasRemove
+            ? 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_44px_44px]'
+            : 'grid-cols-[18px_minmax(0,1fr)_minmax(0,1fr)_44px]',
+      )}
+    >
       <span
         className={cn(
-          'tabular text-center text-[11.5px] font-semibold text-subtle',
+          'tabular text-center text-[13px] font-semibold text-subtle',
           set.done && 'text-primary',
         )}
       >
         {index}
       </span>
-      <NumberStepper
-        value={set.weight}
-        step={2.5}
-        max={500}
-        size="sm"
-        format={formatWeight}
-        label={`вес, подход ${index}`}
-        className={set.done ? 'opacity-55' : undefined}
-        onChange={(weight) => onChange({ weight })}
-      />
-      <NumberStepper
-        value={set.reps}
-        step={1}
-        max={100}
-        size="sm"
-        label={`повторы, подход ${index}`}
-        className={set.done ? 'opacity-55' : undefined}
-        onChange={(reps) => onChange({ reps })}
-      />
+      {isDuration ? (
+        <NumberStepper
+          value={set.reps}
+          step={5}
+          max={3600}
+          size="sm"
+          format={formatClock}
+          label={`длительность, подход ${index}`}
+          className={set.done ? 'opacity-55' : undefined}
+          onChange={(reps) => onChange({ reps })}
+        />
+      ) : (
+        <>
+          <NumberStepper
+            value={set.weight}
+            step={2.5}
+            max={500}
+            size="sm"
+            format={formatWeight}
+            label={`вес, подход ${index}`}
+            className={set.done ? 'opacity-55' : undefined}
+            onChange={(weight) => onChange({ weight })}
+          />
+          <NumberStepper
+            value={set.reps}
+            step={1}
+            max={100}
+            size="sm"
+            label={`повторы, подход ${index}`}
+            className={set.done ? 'opacity-55' : undefined}
+            onChange={(reps) => onChange({ reps })}
+          />
+        </>
+      )}
       <IconButton
         label={
           set.done
@@ -60,6 +98,17 @@ export const SetRow = ({ index, set, onToggle, onChange }: SetRowProps) => {
       >
         <Check size={17} strokeWidth={3} />
       </IconButton>
+      {onRemove ? (
+        <IconButton
+          label={`Удалить подход ${index}`}
+          variant="ghost"
+          size="icon-sm"
+          className="text-subtle hover:text-danger"
+          onClick={onRemove}
+        >
+          <Trash2 size={15} />
+        </IconButton>
+      ) : null}
     </div>
   )
 };

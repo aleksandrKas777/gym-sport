@@ -154,20 +154,15 @@
 }
 
 @utility eyebrow {
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--subtle);
 }
 
 @utility app-canvas {
   background:
-    radial-gradient(
-      820px 620px at 12% -8%,
-      rgba(215, 255, 62, 0.09),
-      transparent 62%
-    ),
     radial-gradient(
       760px 600px at 102% 108%,
       rgba(96, 165, 250, 0.08),
@@ -177,13 +172,7 @@
 }
 
 @utility screen-glow {
-  background:
-    radial-gradient(
-      120% 46% at 50% -12%,
-      rgba(215, 255, 62, 0.07),
-      transparent 70%
-    ),
-    var(--background);
+  background: var(--background);
 }
 
 @utility phone-frame {

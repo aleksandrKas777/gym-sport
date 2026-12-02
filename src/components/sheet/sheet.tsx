@@ -114,7 +114,7 @@ const SheetTitle = ({ className, ...props }: SheetPrimitive.Title.Props) => {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("text-[15.5px] font-semibold text-foreground", className)}
+      className={cn("text-[17px] font-semibold text-foreground", className)}
       {...props}
     />
   )
