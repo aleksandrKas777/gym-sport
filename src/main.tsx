@@ -6,11 +6,19 @@ import { router } from './app/router'
 import { requestPersistentStorage } from '@/lib/db/db'
 import { refreshSyncState } from '@/lib/sync/engine'
 
-void requestPersistentStorage()
-void refreshSyncState()
+const start = async (): Promise<void> => {
+  if (typeof Temporal === 'undefined') {
+    await import('temporal-polyfill/global')
+  }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <RouterProvider router={router} />
-  </StrictMode>,
-)
+  void requestPersistentStorage()
+  void refreshSyncState()
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  )
+}
+
+void start()

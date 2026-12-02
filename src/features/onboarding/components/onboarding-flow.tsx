@@ -94,8 +94,10 @@ export const OnboardingFlow = () => {
     try {
       await skipOnboarding()
       await navigate({ to: '/workout' })
-    } catch {
-      setError('Не удалось подготовить локальные данные')
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : 'Неизвестная ошибка'
+      setError(`Не удалось подготовить локальные данные: ${message}`)
       setStep('form')
     }
   }
