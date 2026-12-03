@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Check,
@@ -40,7 +40,7 @@ import {
   updateSet,
 } from '@/lib/db/repositories'
 import { formatClock } from '@/lib/format'
-import { instantFrom, nowMilliseconds } from '@/lib/datetime'
+import { instantFrom } from '@/lib/datetime'
 import { runSync } from '@/lib/sync/engine'
 import type {
   Exercise,
@@ -49,14 +49,9 @@ import type {
   WorkoutExercise,
   WorkoutSet,
 } from '@/types'
+import { useRestTimer } from '../hooks/use-rest-timer'
 import { LastWorkoutCard } from './last-workout-card'
 import { StatPill } from './stat-pill'
-
-type RestState = {
-  exerciseId: string
-  left: number
-  total: number
-}
 
 const EMPTY_EXERCISES: WorkoutExercise[] = []
 const EMPTY_PERFORMANCES: Record<string, ExercisePerformanceHint> = {}
@@ -95,7 +90,7 @@ export const WorkoutPage = () => {
     [exercisesList],
     EMPTY_PERFORMANCES,
   )
-  const [rest, setRest] = useState<RestState | null>(null)
+  const { now, rest, startRest, extendRest, clearRest } = useRestTimer()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [finishOpen, setFinishOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -103,28 +98,6 @@ export const WorkoutPage = () => {
     useState<WorkoutExercise | null>(null)
   const [query, setQuery] = useState('')
   const [groupFilter, setGroupFilter] = useState<string | 'all'>('all')
-  const [now, setNow] = useState(() => nowMilliseconds())
-
-  const restId = rest?.exerciseId
-
-  useEffect(() => {
-    const interval = window.setInterval(
-      () => setNow(nowMilliseconds()),
-      1000,
-    )
-    return () => window.clearInterval(interval)
-  }, [])
-
-  useEffect(() => {
-    if (!restId) return
-    const interval = window.setInterval(() => {
-      setRest((current) => {
-        if (!current || current.left <= 1) return null
-        return { ...current, left: current.left - 1 }
-      })
-    }, 1000)
-    return () => window.clearInterval(interval)
-  }, [restId])
 
   const exercises = data?.exercises ?? EMPTY_EXERCISES
   const workout = data?.workout ?? null
@@ -200,9 +173,9 @@ export const WorkoutPage = () => {
     void updateSet(setId, { done: nextDone })
 
     if (nextDone) {
-      setRest({ exerciseId, left: 90, total: 90 })
+      startRest(exerciseId)
     } else if (rest?.exerciseId === exerciseId) {
-      setRest(null)
+      clearRest()
     }
   }
 
@@ -218,11 +191,7 @@ export const WorkoutPage = () => {
   }
 
   const addRest = (exerciseId: string) => {
-    setRest((current) =>
-      current && current.exerciseId === exerciseId
-        ? { ...current, left: current.left + 30, total: current.total + 30 }
-        : current,
-    )
+    extendRest(exerciseId)
   }
 
   const addExercise = (exercise: Exercise) => {
@@ -253,7 +222,7 @@ export const WorkoutPage = () => {
     toast.success('Тренировка сохранена', {
       description: `${doneSets} подходов`,
     })
-    setRest(null)
+    clearRest()
     void runSync()
   }
 
@@ -268,7 +237,7 @@ export const WorkoutPage = () => {
   const removeExercise = async (exercise: WorkoutExercise) => {
     const removed = await removeExerciseFromWorkout(exercise.id)
     if (!removed) return
-    if (rest?.exerciseId === exercise.id) setRest(null)
+    if (rest?.exerciseId === exercise.id) clearRest()
     toast.success('Упражнение убрано из тренировки', {
       description: exercise.name,
     })
@@ -286,7 +255,7 @@ export const WorkoutPage = () => {
     if (!workout) return
     const cancelled = await cancelWorkout(workout.id)
     if (!cancelled) return
-    setRest(null)
+    clearRest()
     toast.success('Тренировка отменена', {
       description: 'Упражнения и подходы удалены',
     })
@@ -352,7 +321,9 @@ export const WorkoutPage = () => {
                 exercise={exercise}
                 index={index + 1}
                 rest={
-                  rest?.exerciseId === exercise.id ? rest : null
+                  rest?.exerciseId === exercise.id
+                    ? { left: rest.left, total: rest.total }
+                    : null
                 }
                 onToggleSet={(setId) => toggleSet(exercise.id, setId)}
                 onChangeSet={(setId, patch) =>
