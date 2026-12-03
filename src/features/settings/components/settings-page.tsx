@@ -35,7 +35,6 @@ import { runSync } from '@/lib/sync/engine'
 import { connectionFormSchema } from '@/lib/sync/form'
 import { zonedFromInstant } from '@/lib/datetime'
 import { useSyncStore } from '@/stores/useSyncStore'
-import { ImportCard } from './import-card'
 
 const formatDateTime = (iso: string | null | undefined): string => {
   if (!iso) return 'ещё не было'
@@ -390,8 +389,6 @@ export const SettingsPage = () => {
               </Button>
             </Card>
           ) : null}
-
-          <ImportCard />
 
           <Card className="gap-3">
             <SectionHead

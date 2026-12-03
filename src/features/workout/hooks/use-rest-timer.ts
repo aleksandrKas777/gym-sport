@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { nowMilliseconds } from '@/lib/datetime'
 
 const DEFAULT_REST_SECONDS = 90
@@ -15,38 +14,6 @@ type RestState = {
   exerciseId: string
   endsAt: number
   total: number
-}
-
-const requestNotificationPermission = () => {
-  if (typeof Notification === 'undefined') return
-  if (Notification.permission !== 'default') return
-  Notification.requestPermission().catch(() => undefined)
-}
-
-const notifyRestFinished = async () => {
-  if (typeof navigator.vibrate === 'function') {
-    navigator.vibrate([200, 100, 200])
-  }
-
-  toast.success('Отдых закончился', {
-    description: 'Пора к следующему подходу',
-  })
-
-  if (typeof Notification === 'undefined') return
-  if (Notification.permission !== 'granted') return
-  if (document.visibilityState === 'visible') return
-
-  try {
-    const registration = await navigator.serviceWorker.getRegistration()
-    if (!registration) return
-    await registration.showNotification('Отдых закончился', {
-      body: 'Пора к следующему подходу',
-      tag: 'rest-timer',
-      icon: `${import.meta.env.BASE_URL}pwa-192x192.png`,
-    })
-  } catch {
-    // Уведомления могут быть недоступны — таймер продолжает работать.
-  }
 }
 
 export const useRestTimer = () => {
@@ -75,10 +42,7 @@ export const useRestTimer = () => {
     if (!rest) return
 
     const timeout = window.setTimeout(
-      () => {
-        setRest(null)
-        void notifyRestFinished()
-      },
+      () => setRest(null),
       Math.max(0, rest.endsAt - nowMilliseconds()),
     )
 
@@ -95,7 +59,6 @@ export const useRestTimer = () => {
       : null
 
   const startRest = (exerciseId: string) => {
-    requestNotificationPermission()
     setRest({
       exerciseId,
       endsAt: nowMilliseconds() + DEFAULT_REST_SECONDS * 1000,
