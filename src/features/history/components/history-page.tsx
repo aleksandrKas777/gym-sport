@@ -12,6 +12,7 @@ import {
   deleteWorkout,
   getWorkoutDetails,
   listWorkoutHistory,
+  removeExerciseFromWorkout,
   removeSet,
 } from '@/lib/db/repositories'
 import {
@@ -44,6 +45,9 @@ export const HistoryPage = () => {
     string | null
   >(null)
   const [pendingSetId, setPendingSetId] = useState<string | null>(null)
+  const [pendingExerciseId, setPendingExerciseId] = useState<
+    string | null
+  >(null)
 
   const details = useLiveQuery(
     () =>
@@ -98,6 +102,19 @@ export const HistoryPage = () => {
       toast.success('Подход удалён')
     } catch (cause) {
       toast.error('Не удалось удалить подход', {
+        description:
+          cause instanceof Error ? cause.message : 'Неизвестная ошибка',
+      })
+    }
+  }
+
+  const handleRemoveExercise = async () => {
+    if (!pendingExerciseId) return
+    try {
+      await removeExerciseFromWorkout(pendingExerciseId)
+      toast.success('Упражнение удалено из тренировки')
+    } catch (cause) {
+      toast.error('Не удалось удалить упражнение', {
         description:
           cause instanceof Error ? cause.message : 'Неизвестная ошибка',
       })
@@ -169,6 +186,7 @@ export const HistoryPage = () => {
         }}
         details={details}
         onRemoveSet={setPendingSetId}
+        onRemoveExercise={setPendingExerciseId}
       />
 
       <ConfirmDialog
@@ -199,6 +217,18 @@ export const HistoryPage = () => {
         confirmLabel="Удалить"
         tone="danger"
         onConfirm={handleRemoveSet}
+      />
+
+      <ConfirmDialog
+        open={pendingExerciseId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingExerciseId(null)
+        }}
+        title="Удалить упражнение?"
+        description="Упражнение и все его подходы исчезнут из тренировки и статистики."
+        confirmLabel="Удалить"
+        tone="danger"
+        onConfirm={handleRemoveExercise}
       />
     </div>
   )

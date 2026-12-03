@@ -1,4 +1,5 @@
-import { Check, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Check, ChevronDown, Trash2 } from 'lucide-react'
 import { Badge, Card, IconButton } from '@/components'
 import {
   formatClock,
@@ -7,6 +8,7 @@ import {
   formatWorkoutDuration,
 } from '@/lib/format'
 import type { WorkoutDetails } from '@/types'
+import { cn } from '@/lib/utils'
 
 const DetailStat = ({
   label,
@@ -30,12 +32,25 @@ const DetailStat = ({
 export type WorkoutDetailsContentProps = {
   details: WorkoutDetails
   onRemoveSet?: (setId: string) => void
+  onRemoveExercise?: (workoutExerciseId: string) => void
 }
 
 export const WorkoutDetailsContent = ({
   details,
   onRemoveSet,
+  onRemoveExercise,
 }: WorkoutDetailsContentProps) => {
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set())
+
+  const toggleExercise = (id: string) => {
+    setOpenIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
   const groups = new Map<string, typeof details.exercises>()
   for (const exercise of details.exercises) {
     const current = groups.get(exercise.muscle) ?? []
@@ -86,16 +101,44 @@ export const WorkoutDetailsContent = ({
 
                   return (
                     <Card key={exercise.id} size="sm" className="gap-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="min-w-0 truncate text-[14.5px] font-semibold">
-                          {exercise.name}
-                        </h4>
-                        <span className="shrink-0 text-[12px] text-subtle">
-                          {doneCount} / {exercise.sets.length}
-                        </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-expanded={openIds.has(exercise.id)}
+                          onClick={() => toggleExercise(exercise.id)}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <h4 className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">
+                            {exercise.name}
+                          </h4>
+                          <span className="shrink-0 text-[12px] text-subtle">
+                            {doneCount} / {exercise.sets.length}
+                          </span>
+                          <ChevronDown
+                            size={16}
+                            className={cn(
+                              'shrink-0 text-subtle transition-transform',
+                              openIds.has(exercise.id) && 'rotate-180',
+                            )}
+                          />
+                        </button>
+                        {onRemoveExercise ? (
+                          <IconButton
+                            label={`Удалить упражнение ${exercise.name}`}
+                            variant="ghost"
+                            size="icon-xs"
+                            className="shrink-0 text-subtle hover:text-danger"
+                            onClick={() =>
+                              onRemoveExercise(exercise.id)
+                            }
+                          >
+                            <Trash2 size={14} />
+                          </IconButton>
+                        ) : null}
                       </div>
 
-                      <div className="flex flex-col gap-1">
+                      {openIds.has(exercise.id) ? (
+                        <div className="flex flex-col gap-1">
                         {exercise.sets.map((set, index) => (
                           <div
                             key={set.id}
@@ -135,7 +178,8 @@ export const WorkoutDetailsContent = ({
                             ) : null}
                           </div>
                         ))}
-                      </div>
+                        </div>
+                      ) : null}
                     </Card>
                   )
                 })}

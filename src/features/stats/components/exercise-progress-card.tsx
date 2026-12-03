@@ -17,6 +17,7 @@ import {
   getExerciseBestResult,
   getExercisePerformanceHistory,
   listExercises,
+  listMuscleGroups,
   listRecentExerciseIds,
 } from '@/lib/db/repositories'
 import { currentPlainDate } from '@/lib/datetime'
@@ -40,6 +41,7 @@ const RANGE_MONTHS: Record<Exclude<RangeKey, 'all'>, number> = {
 
 export const ExerciseProgressCard = () => {
   const exercises = useLiveQuery(() => listExercises(), [], [])
+  const groups = useLiveQuery(() => listMuscleGroups(), [], [])
   const recentIds = useLiveQuery(() => listRecentExerciseIds(1), [], [])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -110,6 +112,29 @@ export const ExerciseProgressCard = () => {
         exercise.muscle.toLowerCase().includes(search),
     )
   }, [exercises, query])
+
+  const grouped = useMemo(() => {
+    const groupById = new Map(groups.map((group) => [group.id, group]))
+    const order = new Map(groups.map((group, index) => [group.id, index]))
+    const sections = new Map<
+      string,
+      { id: string; name: string; items: typeof filtered }
+    >()
+
+    for (const exercise of filtered) {
+      const group = groupById.get(exercise.muscleGroupId)
+      const id = group?.id ?? exercise.muscleGroupId
+      const name = group?.name ?? exercise.muscle
+      const section = sections.get(id) ?? { id, name, items: [] }
+      section.items.push(exercise)
+      sections.set(id, section)
+    }
+
+    return [...sections.values()].sort(
+      (left, right) =>
+        (order.get(left.id) ?? 999) - (order.get(right.id) ?? 999),
+    )
+  }, [filtered, groups])
 
   return (
     <Card className="gap-3">
@@ -234,23 +259,36 @@ export const ExerciseProgressCard = () => {
           placeholder="Жим, тяга, присед…"
         />
 
-        {filtered.length > 0 ? (
-          <Card className="gap-0 overflow-hidden p-0">
-            <div className="divide-y divide-border">
-              {filtered.map((exercise) => (
-                <ExerciseRow
-                  key={exercise.id}
-                  exercise={exercise}
-                  added={exercise.id === activeId}
-                  onClick={() => {
-                    setSelectedId(exercise.id)
-                    setPickerOpen(false)
-                    setQuery('')
-                  }}
+        {grouped.length > 0 ? (
+          <div className="flex flex-col gap-4">
+            {grouped.map((section) => (
+              <section
+                key={section.id}
+                className="flex flex-col gap-2"
+              >
+                <SectionHead
+                  title={section.name}
+                  subtitle={`${section.items.length} упражн.`}
                 />
-              ))}
-            </div>
-          </Card>
+                <Card className="gap-0 overflow-hidden p-0">
+                  <div className="divide-y divide-border">
+                    {section.items.map((exercise) => (
+                      <ExerciseRow
+                        key={exercise.id}
+                        exercise={exercise}
+                        added={exercise.id === activeId}
+                        onClick={() => {
+                          setSelectedId(exercise.id)
+                          setPickerOpen(false)
+                          setQuery('')
+                        }}
+                      />
+                    ))}
+                  </div>
+                </Card>
+              </section>
+            ))}
+          </div>
         ) : (
           <EmptyState
             title="Ничего не найдено"

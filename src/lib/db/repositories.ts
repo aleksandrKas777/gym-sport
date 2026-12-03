@@ -665,6 +665,79 @@ export const listWorkoutDetailsByDay = async (
   )
 }
 
+export const cancelWorkout = async (
+  workoutId: string,
+): Promise<boolean> => {
+  const workout = await db.workouts.get(workoutId)
+  if (!workout || workout.deletedAt !== null) return false
+  if (workout.status !== 'active') {
+    throw new Error('Тренировка уже завершена')
+  }
+
+  const timestamp = now()
+  const workoutExercises = (
+    await db.workoutExercises
+      .where('workoutId')
+      .equals(workoutId)
+      .toArray()
+  ).filter((record) => record.deletedAt === null)
+  const sets =
+    workoutExercises.length > 0
+      ? (
+          await db.sets
+            .where('workoutExerciseId')
+            .anyOf(workoutExercises.map((record) => record.id))
+            .toArray()
+        ).filter((set) => set.deletedAt === null)
+      : []
+
+  await db.transaction(
+    'rw',
+    db.workouts,
+    db.workoutExercises,
+    db.sets,
+    db.outbox,
+    async () => {
+      await db.workouts.put({
+        ...workout,
+        deletedAt: timestamp,
+        updatedAt: timestamp,
+      })
+      await queueChange('workouts', workoutId)
+
+      if (workoutExercises.length > 0) {
+        await db.workoutExercises.bulkPut(
+          workoutExercises.map((record) => ({
+            ...record,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          workoutExercises.map((record) =>
+            queueChange('workoutExercises', record.id),
+          ),
+        )
+      }
+
+      if (sets.length > 0) {
+        await db.sets.bulkPut(
+          sets.map((set) => ({
+            ...set,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          sets.map((set) => queueChange('sets', set.id)),
+        )
+      }
+    },
+  )
+
+  return true
+}
+
 export const deleteWorkout = async (
   workoutId: string,
 ): Promise<boolean> => {
@@ -1052,7 +1125,7 @@ export const addExerciseToWorkout = async (
     ...baseMeta(),
   }
 
-  const sets: WorkoutSetRecord[] = [0, 1, 2].map((index) => {
+  const sets: WorkoutSetRecord[] = [0].map((index) => {
     const previous = lastPerformance?.sets[index]
     const fallbackReps = exercise.loadType === 'duration' ? 30 : 10
     return {
@@ -1154,6 +1227,51 @@ export const removeSet = async (setId: string): Promise<void> => {
     })
     await queueChange('sets', setId)
   })
+}
+
+export const removeExerciseFromWorkout = async (
+  workoutExerciseId: string,
+): Promise<boolean> => {
+  const record = await db.workoutExercises.get(workoutExerciseId)
+  if (!record || record.deletedAt !== null) return false
+
+  const timestamp = now()
+  const sets = (
+    await db.sets
+      .where('workoutExerciseId')
+      .equals(workoutExerciseId)
+      .toArray()
+  ).filter((set) => set.deletedAt === null)
+
+  await db.transaction(
+    'rw',
+    db.workoutExercises,
+    db.sets,
+    db.outbox,
+    async () => {
+      await db.workoutExercises.put({
+        ...record,
+        deletedAt: timestamp,
+        updatedAt: timestamp,
+      })
+      await queueChange('workoutExercises', workoutExerciseId)
+
+      if (sets.length > 0) {
+        await db.sets.bulkPut(
+          sets.map((set) => ({
+            ...set,
+            deletedAt: timestamp,
+            updatedAt: timestamp,
+          })),
+        )
+        await Promise.all(
+          sets.map((set) => queueChange('sets', set.id)),
+        )
+      }
+    },
+  )
+
+  return true
 }
 
 export const getWorkoutVolume = async (

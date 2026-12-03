@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   Plus,
   Timer,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -14,6 +15,7 @@ import {
   Button,
   Card,
   Chip,
+  ConfirmDialog,
   EmptyState,
   ExerciseCard,
   ExerciseRow,
@@ -24,6 +26,7 @@ import {
 import {
   addExerciseToWorkout,
   addSet,
+  cancelWorkout,
   finishWorkout,
   getActiveWorkout,
   getWorkoutExercises,
@@ -31,6 +34,7 @@ import {
   listLastPerformances,
   getLastWorkoutSummary,
   listMuscleGroups,
+  removeExerciseFromWorkout,
   removeSet,
   startWorkout,
   updateSet,
@@ -93,6 +97,10 @@ export const WorkoutPage = () => {
   )
   const [rest, setRest] = useState<RestState | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [finishOpen, setFinishOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [exerciseToRemove, setExerciseToRemove] =
+    useState<WorkoutExercise | null>(null)
   const [query, setQuery] = useState('')
   const [groupFilter, setGroupFilter] = useState<string | 'all'>('all')
   const [now, setNow] = useState(() => nowMilliseconds())
@@ -249,6 +257,42 @@ export const WorkoutPage = () => {
     void runSync()
   }
 
+  const requestFinish = () => {
+    if (exercises.length > 0) {
+      setFinishOpen(true)
+      return
+    }
+    void handleFinish()
+  }
+
+  const removeExercise = async (exercise: WorkoutExercise) => {
+    const removed = await removeExerciseFromWorkout(exercise.id)
+    if (!removed) return
+    if (rest?.exerciseId === exercise.id) setRest(null)
+    toast.success('Упражнение убрано из тренировки', {
+      description: exercise.name,
+    })
+  }
+
+  const requestRemoveExercise = (exercise: WorkoutExercise) => {
+    if (exercise.sets.some((set) => set.done)) {
+      setExerciseToRemove(exercise)
+      return
+    }
+    void removeExercise(exercise)
+  }
+
+  const handleCancel = async () => {
+    if (!workout) return
+    const cancelled = await cancelWorkout(workout.id)
+    if (!cancelled) return
+    setRest(null)
+    toast.success('Тренировка отменена', {
+      description: 'Упражнения и подходы удалены',
+    })
+    void runSync()
+  }
+
   return (
     <div className="screen-glow flex h-full min-h-0 flex-col">
       <PageHeader title={workout?.title ?? 'Тренировка'}>
@@ -316,6 +360,7 @@ export const WorkoutPage = () => {
                 }
                 onAddSet={() => handleAddSet(exercise.id)}
                 onRemoveSet={(setId) => void removeSet(setId)}
+                onRemove={() => requestRemoveExercise(exercise)}
                 onAddRest={() => addRest(exercise.id)}
               />
             ))}
@@ -342,10 +387,19 @@ export const WorkoutPage = () => {
               <Button
                 size="lg"
                 className="w-full"
-                onClick={() => void handleFinish()}
+                onClick={() => requestFinish()}
               >
                 <Check size={18} strokeWidth={3} />
                 Завершить тренировку
+              </Button>
+              <Button
+                variant="ghost"
+                size="lg"
+                className="w-full text-danger hover:text-danger"
+                onClick={() => setCancelOpen(true)}
+              >
+                <X size={17} />
+                Отменить тренировку
               </Button>
               <p className="text-center text-[12px] text-subtle">
                 Результат сохранится в историю и статистику
@@ -424,6 +478,44 @@ export const WorkoutPage = () => {
           />
         )}
       </BottomSheet>
+
+      <ConfirmDialog
+        open={finishOpen}
+        onOpenChange={setFinishOpen}
+        title="Завершить тренировку?"
+        description={`В тренировке ${exercises.length} упражнений, отмечено ${doneSets} из ${totalSets} подходов.`}
+        confirmLabel="Завершить"
+        onConfirm={handleFinish}
+      />
+
+      <ConfirmDialog
+        open={exerciseToRemove !== null}
+        onOpenChange={(open) => {
+          if (!open) setExerciseToRemove(null)
+        }}
+        title="Удалить упражнение?"
+        description={
+          exerciseToRemove
+            ? `«${exerciseToRemove.name}» и его выполненные подходы будут удалены из активной тренировки.`
+            : undefined
+        }
+        confirmLabel="Удалить"
+        tone="danger"
+        onConfirm={async () => {
+          if (!exerciseToRemove) return
+          await removeExercise(exerciseToRemove)
+        }}
+      />
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title="Отменить тренировку?"
+        description="Все упражнения и подходы будут удалены без сохранения в историю."
+        confirmLabel="Отменить тренировку"
+        tone="danger"
+        onConfirm={handleCancel}
+      />
     </div>
   )
 }
