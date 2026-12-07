@@ -57,11 +57,13 @@ type MonthGrid = {
 }
 
 const buildMonthGrid = (month: Temporal.PlainYearMonth): MonthGrid => {
-  const firstWeekday = month.toPlainDate({ day: 1 }).dayOfWeek
+  // ISO dayOfWeek: 1 = понедельник … 7 = воскресенье,
+  // а сетка начинается с понедельника (индекс 0).
+  const leadingEmpty = month.toPlainDate({ day: 1 }).dayOfWeek - 1
   const daysInMonth = month.daysInMonth
-  const weeks = Math.max(6, Math.ceil((firstWeekday + daysInMonth) / 7))
+  const weeks = Math.max(6, Math.ceil((leadingEmpty + daysInMonth) / 7))
   const cells = Array.from({ length: weeks * 7 }, (_, index) => {
-    const day = index - firstWeekday + 1
+    const day = index - leadingEmpty + 1
     return day >= 1 && day <= daysInMonth ? day : null
   })
 
